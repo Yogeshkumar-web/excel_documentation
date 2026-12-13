@@ -1,0 +1,267 @@
+---
+title: "Level 10.2: HLOOKUP - Horizontal Lookup ki Poori Guide"
+description: "HLOOKUP ka syntax, row_index, exact vs approximate match, MATCH ke saath dynamic row aur practical examples."
+level: 10
+lesson: 2
+---
+
+{/* NOTE: Is lesson me <Callout type="tip | warning | note"> component use hua hai. Apne MDX setup me `Callout` ko components map me define/import karein. */}
+
+# Level 10.2: HLOOKUP - Horizontal Lookup ki Poori Guide
+
+`VLOOKUP` data me **upar se neeche** (columns me) dhundta hai. `HLOOKUP` ka kaam same hai, lekin data **left se right** (rows me) hota hai: keys sabse upar wali row me, aur details unke neeche.
+
+**Real-world scenario:** Aapko monthly report milti hai jisme months (`Jan, Feb, Mar...`) columns me hain aur `Target`, `Actual` rows me. Manager ek month dropdown se chunta hai aur aapko turant us month ka Target aur Actual dikhana hai.
+
+**Series:** 10.1 VLOOKUP → `10.2 HLOOKUP` → 10.3 XLOOKUP → 10.4 Pivot Table
+
+---
+
+## 1. Prerequisites & Key Concepts
+
+- Lesson 10.1 (VLOOKUP) ki samajh. Logic bilkul same hai, bas direction badal jati hai
+- Absolute references (`$`) aur `MATCH` function ki basic idea
+
+| Term | Matlab |
+| --- | --- |
+| Horizontal data | Keys sabse upar wali **row** me, values unke neeche |
+| Lookup row | Table array ki **pehli row** (yahin lookup value dhundhi jati hai) |
+| Row index number | Table ki kaun si **row** se result chahiye (1 = pehli row) |
+| Exact / Approximate | VLOOKUP jaise: `FALSE` = exact, `TRUE` = nearest smaller |
+
+---
+
+## 2. Step-by-Step Guide (How It Works)
+
+### 2.0 Sample Data (Employee Card, horizontal)
+
+`A1:E4`:
+
+| EmpID | E01 | E02 | E03 | E04 |
+| --- | --- | --- | --- | --- |
+| Name | Amit | Neha | Ravi | Priya |
+| Dept | Sales | HR | IT | Sales |
+| Salary | 45000 | 52000 | 61000 | 48000 |
+
+Yahan **keys (`E01...E04`) pehli row me** hain. Isliye VLOOKUP nahi, HLOOKUP chalega.
+
+### 2.1 Exact Match HLOOKUP
+
+Goal: `H1` me ID type karne par us employee ki Salary aaye.
+
+1. `H1` me `E03` type karein.
+2. `H2` par click karein, type karein `=HLOOKUP(`
+3. **Lookup value:** `H1`, phir `,`
+4. **Table array:** `A1:E4` select karein, `F4` se `$A$1:$E$4` banayein, `,`
+5. **Row index number:** Salary table ki **4th row** hai, to `4`, `,`
+6. **Range lookup:** `FALSE`, `)` lagakar `Enter`.
+
+```excel
+=HLOOKUP($H$1, $A$1:$E$4, 4, FALSE)
+```
+
+**Output: 61000.** Row index `2` karne par **Ravi**, `3` karne par **IT**.
+
+### 2.2 Dynamic Row Index with MATCH
+
+Row index ko hardcode karne ki jagah row label ka naam use karein:
+
+```excel
+=HLOOKUP($H$1, $A$1:$E$4, MATCH($H$3, $A$1:$A$4, 0), FALSE)
+```
+
+`H3` me `Dept` likhne par **IT**, `Salary` likhne par **61000**.
+
+### 2.3 Approximate Match (Horizontal Slab)
+
+Shipping charge weight slab ke hisaab se, slab **horizontal** hai (ascending order me):
+
+| Weight (kg) from | 0 | 1 | 5 | 10 |
+| --- | --- | --- | --- | --- |
+| Charge | 40 | 70 | 120 | 200 |
+
+`A1:E2` me yeh rakhein (A1 = label "Weight (kg) from", `B1:E1` = `0, 1, 5, 10`):
+
+```excel
+=HLOOKUP(B5, $B$1:$E$2, 2, TRUE)
+```
+
+| Weight | Charge |
+| --- | --- |
+| 0.5 | 40 |
+| 1 | 70 |
+| 7.5 | 120 |
+| 10 | 200 |
+
+Excel nearest **chhoti ya barabar** weight wala column leta hai.
+
+---
+
+## 3. Syntax, Formulas, or Feature Breakdown
+
+```excel
+=HLOOKUP(lookup_value, table_array, row_index_num, [range_lookup])
+```
+
+| Argument | Required? | Explanation |
+| --- | --- | --- |
+| `lookup_value` | Required | Dhundhi jane wali value. Table ki **pehli row** me honi chahiye |
+| `table_array` | Required | Poora table (pehli row = keys). Absolute reference use karein |
+| `row_index_num` | Required | Result kaun si row se aayega (table ki pehli row = 1) |
+| `range_lookup` | Optional (default `TRUE`) | `FALSE`/`0` exact. `TRUE`/`1` approximate (pehli row ascending sorted ho) |
+
+**Evaluation** (`=HLOOKUP("E03", $A$1:$E$4, 4, FALSE)`):
+
+1. `A1:E1` (pehli row) me `E03` dhundta hai. Milta hai column `D`.
+2. Table ki **4th row** (row 4) aur wahi column `D` ka cell lete hain.
+3. Value **61000** return hoti hai.
+
+**VLOOKUP vs HLOOKUP:**
+
+| Point | VLOOKUP | HLOOKUP |
+| --- | --- | --- |
+| Keys kahan | Pehli **column** | Pehli **row** |
+| Index argument | `col_index_num` | `row_index_num` |
+| Data layout | Vertical (rows me records) | Horizontal (columns me records) |
+| Aajkal | Common | Kam use, `XLOOKUP` behtar |
+
+---
+
+## 4. Realistic Worked Examples (Sample Data + Expected Output)
+
+### Example 1: Monthly Target vs Actual Dashboard
+
+**Data (`A1:D3`):**
+
+| Month | Jan | Feb | Mar |
+| --- | --- | --- | --- |
+| Target | 100000 | 110000 | 120000 |
+| Actual | 95000 | 118000 | 125000 |
+
+**Dashboard:**
+
+1. `G1` me **Data Validation > List** lagayein, Source: `=$B$1:$D$1`. Dropdown se `Feb` chunein.
+2. `G2` (Target):
+
+```excel
+=HLOOKUP($G$1, $A$1:$D$3, 2, FALSE)
+```
+
+3. `G3` (Actual):
+
+```excel
+=HLOOKUP($G$1, $A$1:$D$3, 3, FALSE)
+```
+
+4. `G4` (Variance): `=G3-G2`
+5. `G5` (Achievement %): `=G3/G2` (Percentage format)
+
+**Output (Feb chuna):**
+
+| Metric | Value |
+| --- | --- |
+| Target | 110000 |
+| Actual | 118000 |
+| Variance | 8000 |
+| Achievement % | 107.3% |
+
+`G4` par Conditional Formatting (Greater Than `0` → green, Less Than `0` → red) lagayein.
+
+---
+
+### Example 2: Employee Card with Not-Found Handling
+
+```excel
+=IFERROR(HLOOKUP($H$1, $A$1:$E$4, MATCH($H$3, $A$1:$A$4, 0), FALSE), "Employee/field not found")
+```
+
+| H1 (ID) | H3 (Field) | Result |
+| --- | --- | --- |
+| E02 | Name | Neha |
+| E04 | Salary | 48000 |
+| E09 | Salary | Employee/field not found |
+| E01 | Bonus | Employee/field not found |
+
+---
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#N/A` | Lookup value pehli row me nahi mili | ID/spelling check; `TRIM`; `IFERROR` |
+| `#REF!` | `row_index_num` table ki rows se zyada | Index ko table ki row count ke andar rakhein |
+| `#VALUE!` | `row_index_num` 1 se chhota | Index ≥ 1 |
+| Galat result bina error | `range_lookup` chhoda, to approximate chal gaya | Exact ke liye `FALSE` |
+| Data vertical hai par HLOOKUP lagaya | Direction galat chuni | Vertical data ke liye `VLOOKUP`/`XLOOKUP`; ya data ko Paste Special > Transpose karein |
+| Formula copy karne par shift | `table_array` absolute nahi | `$A$1:$E$4` |
+| Row insert karne par galat row | Hardcoded row index | `MATCH` se dynamic index |
+| Keys upar nahi, neeche ki row me hain | HLOOKUP sirf pehli row me dhundta hai | Table ki range us row se shuru karein, ya `XLOOKUP` |
+
+---
+
+## 6. Pro Tips & Best Practices
+
+- **Horizontal layout sirf reports me rakhein**, raw data hamesha vertical (rows = records) rakhein. Is se Table, Pivot, Filter sab easily kaam karte hain.
+- **Month dropdown + HLOOKUP** mini-dashboards ke liye perfect hai.
+- **`MATCH` se row index** banane se sheet me row insert/delete ka darr khatam.
+- **Modern Excel me `XLOOKUP`** horizontal aur vertical dono sambhal leta hai (Lesson 10.3), to naye files me HLOOKUP ki jagah wahi use karein.
+- Agar sirf format badalna ho to **Paste Special > Transpose** se horizontal data vertical bana lein.
+
+---
+
+## 7. Practice Exercises (With Solutions)
+
+### Exercise 1 (Easy)
+
+Section 2.0 ke data me `E02` ki **Dept** HLOOKUP se nikaaliye.
+
+### Exercise 2 (Medium)
+
+Shipping slab table (Section 2.3) use karke weights `0.5`, `3`, `5`, `12` ke charges nikaaliye.
+
+### Exercise 3 (Challenge)
+
+Example 1 ka dashboard banaiye jisme month dropdown se **Target, Actual, Variance** aaye, aur Variance negative ho to cell red ho. Agar month data me nahi hai to `"Month not found"` dikhaye.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```excel
+=HLOOKUP("E02", $A$1:$E$4, 3, FALSE)
+```
+
+Result: **HR**.
+
+### Solution 2
+
+```excel
+=HLOOKUP(B5, $B$1:$E$2, 2, TRUE)
+```
+
+| Weight | Charge |
+| --- | --- |
+| 0.5 | 40 |
+| 3 | 70 |
+| 5 | 120 |
+| 12 | 200 |
+
+### Solution 3
+
+Dropdown `G1` (Data Validation List: `=$B$1:$D$1`):
+
+```excel
+G2: =IFERROR(HLOOKUP($G$1, $A$1:$D$3, 2, FALSE), "Month not found")
+G3: =IFERROR(HLOOKUP($G$1, $A$1:$D$3, 3, FALSE), "Month not found")
+G4: =IFERROR(G3-G2, "Month not found")
+```
+
+`G4` select karke **Conditional Formatting > Highlight Cells Rules > Less Than...** → `0` → Light Red Fill.
+
+Mar chunne par: Target **120000**, Actual **125000**, Variance **5000** (green side). Jan chunne par Variance **-5000** (red).
+
+---
+
+**Agla lesson:** `10.3 XLOOKUP`, jo VLOOKUP aur HLOOKUP dono ki limitations door karta hai.

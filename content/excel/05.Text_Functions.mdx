@@ -1,0 +1,687 @@
+{/* Requirements: remark-gfm (tables) aur ek `Callout` component (type: "tip" | "warning" | "note"). */}
+
+# Level 5: Excel Text Functions, Text to Columns aur Flash Fill
+
+Is lesson mein aap messy text ko **kaatna, dhundna, badalna, saaf karna, jodna aur format karna** seekhenge.
+Workplace scenario: CRM ya portal se aaya export jisme naam, email, phone aur amount sab bigde hue hain. Haath se theek karne mein ghante lagte hain, formulas se wahi kaam kuch minute ka hai.
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye**
+
+- Formula likhna (`=` se shuru) aur usko neeche drag ya fill karna
+- Relative (`A2`) aur absolute (`$A$2`) reference
+- `IF` ka basic use
+
+**Key terms**
+
+| Term | Matlab |
+| --- | --- |
+| Text string | Characters ki series. Space aur punctuation bhi characters hain |
+| Position | Character ka number, **1 se shuru** hota hai |
+| Delimiter | Alag karne wala character: comma, space, `-`, `@` |
+| Non-printable character | Dikhai na dene wale control characters, aksar imports mein aate hain |
+| Spill | Ek formula ka result apne aap kai cells mein failna (Excel 365 / 2021+) |
+
+**Version availability**
+
+| Function | Kahan milega |
+| --- | --- |
+| `TEXTBEFORE`, `TEXTAFTER`, `TEXTSPLIT` | Microsoft 365, Excel 2024, Excel for the web |
+| `CONCAT`, `TEXTJOIN` | Excel 2019 aur uske baad, Microsoft 365 |
+| Baaki functions | Lagbhag sabhi modern versions |
+
+<Callout type="note">
+
+Is lesson ke formulas mein arguments **comma** se alag hain. Kuch regional settings mein Excel **semicolon** maangta hai.
+
+</Callout>
+
+## 2. Step-by-Step Guide: Messy Text Saaf Karne ka Workflow
+
+1. **Data ko Table banayein.** Data ke andar click karein, phir `Ctrl + T` (Mac: `Cmd + T`). Nayi rows par formulas apne aap lag jayenge.
+2. **Problem pehchanein.** Paas ke cell mein `=LEN(A2)` likhein. Agar length dikhne wale characters se zyada hai, to chhupe spaces ya characters hain.
+3. **Pehle saaf karein.** `=TRIM(CLEAN(A2))`
+4. **Phir todein.** `LEFT`, `MID`, `TEXTBEFORE`, `TEXTSPLIT`, ya Text to Columns.
+5. **Case aur format theek karein.** `PROPER`, `UPPER`, `LOWER`, `TEXT`.
+6. **Numbers ko wapas number banayein.** `VALUE` ya `NUMBERVALUE`.
+7. **Zarurat ho to jodein.** `&`, `TEXTJOIN`.
+8. **Result freeze karein.** Formula cells copy karein (`Ctrl + C` / `Cmd + C`), phir right-click > **Paste Special** > **Values**. Iske baad hi original column delete karein.
+
+**Kaam ke shortcuts**
+
+| Kaam | Windows | Mac |
+| --- | --- | --- |
+| Flash Fill | `Ctrl + E` | `Control + E` |
+| Reference ko absolute banana (formula edit karte waqt) | `F4` | `Cmd + T` ya `F4` |
+| Formula neeche fill karna | `Ctrl + D` | `Cmd + D` |
+| Cell edit karna | `F2` | `Control + U` |
+
+## 3. Syntax aur Feature Breakdown
+
+Square brackets `[ ]` wale arguments **optional** hain.
+
+### 3.1 LEFT, RIGHT, MID: Text kaatna
+
+```excel
+=LEFT(text, [num_chars])
+=RIGHT(text, [num_chars])
+=MID(text, start_num, num_chars)
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `text` | Haan | Source text ya cell |
+| `num_chars` | `MID` mein haan, baaki mein nahi (default 1) | Kitne characters chahiye |
+| `start_num` | Haan (`MID`) | Kis position se shuru karna hai |
+
+`A2` = `DEL-HR-0042`
+
+| Formula | Result |
+| --- | --- |
+| `=LEFT(A2,3)` | `DEL` |
+| `=MID(A2,5,2)` | `HR` |
+| `=RIGHT(A2,4)` | `0042` (text) |
+
+### 3.2 LEN: Length
+
+```excel
+=LEN(text)
+```
+
+Spaces bhi gine jaate hain. `=LEN("Ram Lal")` ka result `7` hai.
+
+### 3.3 FIND aur SEARCH: Position dhundna
+
+```excel
+=FIND(find_text, within_text, [start_num])
+=SEARCH(find_text, within_text, [start_num])
+```
+
+| Feature | `FIND` | `SEARCH` |
+| --- | --- | --- |
+| Case-sensitive | Haan | Nahi |
+| Wildcards `*` `?` | Nahi | Haan |
+| Na mile to | `#VALUE!` | `#VALUE!` |
+
+`start_num` batata hai kis position se dhundna shuru karna hai (default 1).
+
+| Formula | Result |
+| --- | --- |
+| `=FIND("a","Banana")` | `2` |
+| `=FIND("A","Banana")` | `#VALUE!` |
+| `=SEARCH("A","Banana")` | `2` |
+| `=FIND("a","Banana",3)` | `4` |
+
+**"Contains" check** ka standard pattern:
+
+```excel
+=IF(ISNUMBER(SEARCH("urgent", A2)), "Priority", "Normal")
+```
+
+### 3.4 SUBSTITUTE aur REPLACE: Text badalna
+
+```excel
+=SUBSTITUTE(text, old_text, new_text, [instance_num])
+=REPLACE(old_text, start_num, num_chars, new_text)
+```
+
+| | `SUBSTITUTE` | `REPLACE` |
+| --- | --- | --- |
+| Kis basis par badalta hai | **Kya** text hai | **Kahan** (position) hai |
+| Case-sensitive | Haan | Lagu nahi |
+| `instance_num` | Optional. Na dein to saare occurrences badalte hain | Nahi hota |
+
+| Formula | Result |
+| --- | --- |
+| `=SUBSTITUTE("98-765-432","-","")` | `98765432` |
+| `=SUBSTITUTE("a-b-c","-","/",2)` | `a-b/c` |
+| `=REPLACE("9876543210",1,6,"XXXXXX")` | `XXXXXX3210` |
+
+### 3.5 TRIM aur CLEAN: Safai
+
+```excel
+=TRIM(text)
+=CLEAN(text)
+```
+
+- `TRIM` shuru aur aakhir ke spaces hatata hai, aur beech ke multiple spaces ko ek kar deta hai.
+- `CLEAN` pehle 32 ASCII control characters (codes 0 se 31) hatata hai, jaise line break.
+- Web se copy kiya **non-breaking space** (code 160) dono se nahi hatta.
+
+```excel
+=TRIM(CLEAN(SUBSTITUTE(A2, CHAR(160), " ")))
+```
+
+<Callout type="warning">
+
+`CLEAN` line break ko hata deta hai, uski jagah space nahi daalta. Words chipak sakte hain. Pehle `SUBSTITUTE(A2, CHAR(10), " ")` use karein.
+
+</Callout>
+
+### 3.6 UPPER, LOWER, PROPER: Case change
+
+```excel
+=UPPER(text)
+=LOWER(text)
+=PROPER(text)
+```
+
+| Input | `UPPER` | `LOWER` | `PROPER` |
+| --- | --- | --- | --- |
+| `rAVI kumar` | `RAVI KUMAR` | `ravi kumar` | `Ravi Kumar` |
+
+`PROPER` har non-letter ke baad wale letter ko capital karta hai. Isliye `2nd floor` ban jata hai `2Nd Floor`, aur `HDFC` ban jata hai `Hdfc`.
+
+### 3.7 CONCAT, CONCATENATE, TEXTJOIN aur `&`: Text jodna
+
+```excel
+=A2 & " " & B2
+=CONCATENATE(text1, [text2], ...)
+=CONCAT(text1, [text2], ...)
+=TEXTJOIN(delimiter, ignore_empty, text1, [text2], ...)
+```
+
+| Method | Range le sakta hai? | Delimiter apne aap? | Kab use karein |
+| --- | --- | --- | --- |
+| `&` | Nahi | Nahi | 2-3 cheezein jodni ho |
+| `CONCATENATE` | Range jodta nahi | Nahi | Purani files (legacy) |
+| `CONCAT` | Haan | Nahi | Range bina separator ke jodni ho |
+| `TEXTJOIN` | Haan | Haan | List banana, blanks skip karna |
+
+`TEXTJOIN` ke arguments:
+
+- `delimiter` (required): har item ke beech kya aayega
+- `ignore_empty` (required): `TRUE` ho to blank cells skip
+- `text1` (required), baaki optional: text, cells ya ranges
+
+```excel
+=TEXTJOIN(", ", TRUE, A2:A10)
+```
+
+### 3.8 TEXT: Number/date ko formatted text banana
+
+```excel
+=TEXT(value, format_text)
+```
+
+Dono arguments required hain. `A2` mein number ya date ho:
+
+| Value | Formula | Result |
+| --- | --- | --- |
+| `42` | `=TEXT(A2,"00000")` | `00042` |
+| `1234567.5` | `=TEXT(A2,"#,##0.00")` | `1,234,567.50` |
+| `0.185` | `=TEXT(A2,"0.0%")` | `18.5%` |
+| 13-Dec-2026 | `=TEXT(A2,"dd-mmm-yyyy")` | `13-Dec-2026` |
+| 13-Dec-2026 | `=TEXT(A2,"dddd")` | `Sunday` |
+
+**Indian lakh/crore grouping** (positive numbers ke liye):
+
+```excel
+=TEXT(A2, "[>=10000000]##\,##\,##\,##0;[>=100000]##\,##\,##0;##,##0")
+```
+
+`12345678` ka result `1,23,45,678` aayega.
+
+<Callout type="warning">
+
+`TEXT` ka result **text** hai, us par `SUM` kaam nahi karega. Sirf display badalna ho to `Ctrl + 1` (Mac: `Cmd + 1`) se **Format Cells** use karein. Format codes regional settings par bhi depend karte hain.
+
+</Callout>
+
+### 3.9 VALUE aur NUMBERVALUE: Text ko number banana
+
+```excel
+=VALUE(text)
+=NUMBERVALUE(text, [decimal_separator], [group_separator])
+```
+
+| Formula | Result |
+| --- | --- |
+| `=VALUE("0042")` | `42` |
+| `=NUMBERVALUE("1.234,56", ",", ".")` | `1234.56` |
+| `=NUMBERVALUE("18%")` | `0.18` |
+
+`VALUE` aapke system ki regional settings maanta hai. `NUMBERVALUE` mein separators aap khud batate hain, isliye imports ke liye zyada reliable hai.
+
+### 3.10 REPT: Text repeat karna
+
+```excel
+=REPT(text, number_times)
+```
+
+| Formula | Result |
+| --- | --- |
+| `=REPT("*",5)` | `*****` |
+| `=REPT("0", 6-LEN("42")) & "42"` | `000042` |
+
+`number_times` negative ho to `#VALUE!` aata hai.
+
+### 3.11 EXACT: Case-sensitive match
+
+```excel
+=EXACT(text1, text2)
+```
+
+`=A2=B2` case ignore karta hai, `EXACT` nahi karta. `=EXACT("PAN","pan")` ka result `FALSE` hai. Spaces bhi compare hote hain, cell formatting nahi.
+
+### 3.12 CHAR aur CODE: Character conversion
+
+```excel
+=CHAR(number)
+=CODE(text)
+```
+
+`CHAR` 1 se 255 tak ke code ka character deta hai. `CODE` pehle character ka code deta hai.
+
+| Formula | Result |
+| --- | --- |
+| `=CODE("A")` | `65` |
+| `=CODE("a")` | `97` |
+| `=CHAR(65)` | `A` |
+| `=A2 & CHAR(10) & B2` | Do lines (**Home > Wrap Text** on karein) |
+
+127 se upar ke codes operating system ke hisaab se alag character de sakte hain. Unicode ke liye `UNICHAR` / `UNICODE` use karein, jaise `=UNICHAR(8377)` se `₹` milta hai.
+
+### 3.13 TEXTBEFORE, TEXTAFTER, TEXTSPLIT
+
+```excel
+=TEXTBEFORE(text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found])
+=TEXTAFTER(text, delimiter, [instance_num], [match_mode], [match_end], [if_not_found])
+=TEXTSPLIT(text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with])
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `text` | Haan | Source text |
+| `delimiter` / `col_delimiter` | Haan | Kahan se todna hai |
+| `instance_num` | Nahi (default 1) | Kaunsa occurrence. Negative number end se ginta hai |
+| `match_mode` | Nahi (default 0) | `0` case-sensitive, `1` case-insensitive |
+| `match_end` | Nahi (default 0) | `1` ho to text ke end ko bhi delimiter maano |
+| `if_not_found` | Nahi (default `#N/A`) | Delimiter na mile to kya dikhana hai |
+| `row_delimiter` | Nahi | Rows mein todne ke liye |
+| `ignore_empty` | Nahi (default `FALSE`) | `TRUE` ho to khaali tukde skip |
+| `pad_with` | Nahi (default `#N/A`) | 2D result ke khaali cells mein kya bharna hai |
+
+`A2` = `Mumbai-West-Zone-04`
+
+| Formula | Result |
+| --- | --- |
+| `=TEXTBEFORE(A2,"-")` | `Mumbai` |
+| `=TEXTAFTER(A2,"-",-1)` | `04` |
+| `=TEXTBEFORE(A2,"-",2)` | `Mumbai-West` |
+| `=TEXTSPLIT(A2,"-")` | 4 cells mein: `Mumbai`, `West`, `Zone`, `04` |
+| `=TEXTSPLIT("A,B;C,D", ",", ";")` | 2 rows x 2 columns ka grid |
+
+### 3.14 FIXED aur DOLLAR: Number formatting
+
+```excel
+=FIXED(number, [decimals], [no_commas])
+=DOLLAR(number, [decimals])
+```
+
+| Formula | Result |
+| --- | --- |
+| `=FIXED(1234567.891, 1)` | `1,234,567.9` |
+| `=FIXED(1234567.891, 1, TRUE)` | `1234567.9` |
+| `=DOLLAR(1234.5, 2)` | `$1,234.50` (US settings) |
+
+`decimals` ka default 2 hai. Dono **text** return karte hain. `DOLLAR` ka currency symbol system ki locale settings par depend karta hai.
+
+### 3.15 Excel nested formula kaise evaluate karta hai
+
+Sabse andar wala function pehle chalta hai. `A2` = `"  amit@zeta.in "`
+
+```excel
+=UPPER(LEFT(TRIM(A2), FIND("@", TRIM(A2)) - 1))
+```
+
+| Step | Kya hua | Result |
+| --- | --- | --- |
+| 1 | `TRIM(A2)` | `amit@zeta.in` |
+| 2 | `FIND("@", ...)` | `5` |
+| 3 | `5 - 1` | `4` |
+| 4 | `LEFT(..., 4)` | `amit` |
+| 5 | `UPPER(...)` | `AMIT` |
+
+Windows par **Formulas > Evaluate Formula** se yeh steps live dekh sakte hain.
+
+### 3.16 Feature: Text to Columns
+
+Ek column ke text ko kai columns mein todta hai. Result **static** hota hai.
+
+1. Source column select karein.
+2. **Data > Data Tools > Text to Columns** kholein. Windows shortcut: `Alt`, `A`, `E` (ek ke baad ek).
+3. **Delimited** ya **Fixed width** chunein, phir **Next**.
+4. Delimiter chunein, aur preview check karke **Next**.
+5. Har column ka data format set karein.
+6. **Destination** mein khaali cell dein, phir **Finish**.
+
+| Setting | Options | Kab use karein |
+| --- | --- | --- |
+| Split type | Delimited / Fixed width | Separator ho / har field ki width fixed ho |
+| Delimiters | Tab, Semicolon, Comma, Space, Other | `-`, `@` jaise characters ke liye **Other** |
+| Treat consecutive delimiters as one | Checkbox | Multiple spaces wale data mein |
+| Column data format | General, Text, Date, Skip column | IDs aur phone ke liye **Text**, dates ke liye sahi order (jaise **DMY**) |
+| Destination | Cell address | Original data bachane ke liye |
+
+<Callout type="warning">
+
+Destination na badlein to original column overwrite ho jata hai, aur result daayin taraf ke columns mein failta hai. Pehle enough khaali columns rakhein.
+
+</Callout>
+
+### 3.17 Feature: Flash Fill
+
+Aap 1-2 example type karte hain, Excel pattern pehchan kar baaki bhar deta hai.
+
+1. Data ke bilkul bagal wale column mein pehla result type karein.
+2. Agli row mein cursor rakhein (ya dusra example bhi type karein).
+3. `Ctrl + E` (Mac: `Control + E`) dabayein, ya **Data > Flash Fill**.
+4. Results spot-check karein, khaaskar lambe ya alag format wale rows.
+
+| Source (A) | Aap type karein (B) | Flash Fill ka result |
+| --- | --- | --- |
+| `Ravi Kumar` | `R. Kumar` | (example) |
+| `Sunita Das` | | `S. Das` |
+| `Imran Ali Khan` | | **Check karein**, middle name pattern todta hai |
+
+| | Formulas | Text to Columns | Flash Fill |
+| --- | --- | --- | --- |
+| Source badalne par update | Haan | Nahi | Nahi |
+| Logic visible / auditable | Haan | Nahi | Nahi |
+| Best use | Repeat hone wale reports | One-time split | One-time pattern kaam |
+
+<Callout type="tip">
+
+Windows par Flash Fill automatically suggest na kare to **File > Options > Advanced > Automatically Flash Fill** check karein.
+
+</Callout>
+
+## 4. Realistic Worked Examples
+
+### Example 1 (Basic): Customer names saaf karna
+
+**Input**
+
+| Row | A: Raw Name |
+| --- | --- |
+| 2 | `"  rahul   SHARMA "` |
+| 3 | `"priya  verma"` |
+| 4 | `"AMIT kumar  "` |
+
+(Quotes sirf extra spaces dikhane ke liye hain.)
+
+**Formula (B2, phir neeche fill)**
+
+```excel
+=PROPER(TRIM(A2))
+```
+
+**Output**
+
+| Row | B: Clean Name |
+| --- | --- |
+| 2 | Rahul Sharma |
+| 3 | Priya Verma |
+| 4 | Amit Kumar |
+
+### Example 2 (Basic): Employee code todna
+
+**Input aur output**
+
+| A: Code | B: City | C: Dept | D: Number |
+| --- | --- | --- | --- |
+| DEL-HR-0042 | DEL | HR | 42 |
+| MUM-IT-0117 | MUM | IT | 117 |
+| BLR-FN-1203 | BLR | FN | 1203 |
+
+**Formulas (row 2)**
+
+```excel
+B2: =LEFT(A2, 3)
+C2: =MID(A2, 5, 2)
+D2: =VALUE(RIGHT(A2, 4))
+```
+
+### Example 3 (Real-world): Lead export saaf karna
+
+Ek portal se poora record ek hi cell mein aaya hai.
+
+**Input**
+
+| Row | A: Raw Record |
+| --- | --- |
+| 2 | `neha GUPTA; Neha.G@Acme.IN ;+91-98765-43210;Rs.12,500` |
+| 3 | `arjun  MEHTA;ARJUN@zeta.co.in; 91234 56789;Rs.1,25,000` |
+
+**Formulas (Excel 365 / 2024)**
+
+```excel
+Name (B2):
+=PROPER(TRIM(TEXTBEFORE(A2, ";")))
+
+Email (C2):
+=LOWER(TRIM(TEXTBEFORE(TEXTAFTER(A2, ";"), ";")))
+
+Mobile (D2):
+=RIGHT(SUBSTITUTE(SUBSTITUTE(TRIM(TEXTBEFORE(TEXTAFTER(A2, ";", 2), ";")), "-", ""), " ", ""), 10)
+
+Amount (E2):
+=NUMBERVALUE(SUBSTITUTE(TEXTAFTER(A2, ";", 3), "Rs.", ""), ".", ",")
+```
+
+**Output**
+
+| Name | Email | Mobile | Amount |
+| --- | --- | --- | --- |
+| Neha Gupta | neha.g@acme.in | 9876543210 | 12500 |
+| Arjun Mehta | arjun@zeta.co.in | 9123456789 | 125000 |
+
+Mobile jaan-bujhkar **text** rakha hai, kyunki uspar calculation nahi karni.
+
+**Purane Excel mein Name:**
+
+```excel
+=PROPER(TRIM(LEFT(A2, FIND(";", A2) - 1)))
+```
+
+### Example 4 (Real-world): Sales report summary
+
+**Input**
+
+| Row | A: Rep | B: City | C: Amount | D: Date |
+| --- | --- | --- | --- | --- |
+| 2 | Neha | Pune | 72000 | 05-Dec-2026 |
+| 3 | Arjun | Delhi | 46000 | 07-Dec-2026 |
+| 4 | Sara | Mumbai | 98000 | 09-Dec-2026 |
+| 5 | Vikram | Jaipur | 31000 | 11-Dec-2026 |
+
+**Summary line (E2)**
+
+```excel
+=A2 & " (" & B2 & "): ₹" & TEXT(C2, "#,##0") & " on " & TEXT(D2, "dd-mmm")
+```
+
+Result: `Neha (Pune): ₹72,000 on 05-Dec`
+
+**Cell ke andar mini bar chart (F2)**
+
+```excel
+=REPT("█", ROUND(C2 / 10000, 0))
+```
+
+| Rep | Bar |
+| --- | --- |
+| Neha | `███████` |
+| Arjun | `█████` |
+| Sara | `██████████` |
+| Vikram | `███` |
+
+**₹50,000 se upar wale reps**
+
+```excel
+=TEXTJOIN(", ", TRUE, IF(C2:C5 > 50000, A2:A5, ""))
+```
+
+Result: `Neha, Sara`
+
+Excel 2019 mein yeh array formula hai: `Ctrl + Shift + Enter` (Mac: `Cmd + Shift + Return`) dabayein.
+
+### Example 5: Case-sensitive code verification
+
+| A: Issued Code | B: Entered Code | C: Result |
+| --- | --- | --- |
+| Ab12X | Ab12X | Match |
+| Qz90P | qz90p | Mismatch |
+
+```excel
+=IF(EXACT(A2, B2), "Match", "Mismatch")
+```
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#VALUE!` in `FIND` / `SEARCH` | Text mila hi nahi | `=IFERROR(FIND("@",A2), 0)` |
+| `#VALUE!` in `MID` | `start_num` 1 se chhota ya `num_chars` negative | Position wala calculation check karein |
+| `#VALUE!` in `LEFT(A2, FIND(" ",A2)-1)` | Ek hi word hai, space nahi | `=IFERROR(LEFT(A2, FIND(" ",A2)-1), A2)` |
+| `#N/A` in `TEXTBEFORE` / `TEXTAFTER` | Delimiter nahi mila | `if_not_found` argument dein |
+| `#N/A` in lookup, jabki value dikh rahi hai | Extra/hidden space ya number text ban gaya | `TRIM`, `CHAR(160)` wala fix, data type match karein |
+| `#NAME?` | Function aapke version mein nahi, spelling galat, ya text ke quotes missing | Version check karein, `"text"` quotes mein likhein |
+| `#SPILL!` | `TEXTSPLIT` ke raaste mein data hai, ya formula Excel Table ke andar hai | Cells khaali karein, ya formula Table ke bahar likhein |
+| `#REF!` | Formula jis column par depend tha, woh delete ho gaya | Delete se pehle **Paste Special > Values** |
+| `SUM` ka result 0 | `LEFT`, `RIGHT`, `MID`, `TEXT` text dete hain | `VALUE(...)` ya `--` lagayein |
+| Date par `LEFT` ajeeb number deta hai | Date andar se serial number hai | `TEXT`, `DAY`, `MONTH`, `YEAR` use karein |
+| Leading zeros gayab | Excel ne number samajh liya | Import mein column **Text** rakhein, ya `TEXT(A2,"00000")` |
+| Fill karne par reference khisak gaya | Relative reference | Fixed cell ko `$E$1` banayein |
+| `TEXTSPLIT` range par sirf pehla tukda deta hai | Array ke andar array support nahi | Har row mein alag formula likhein |
+
+**Relative vs absolute ka example:** `E1` mein domain `@acme.in` hai.
+
+```excel
+Galat: =A2 & E1      (neeche fill karne par E2, E3 ban jata hai)
+Sahi:  =A2 & $E$1
+```
+
+**Hidden character pakadna:** pehle, ya shak wali position ka code nikaalein.
+
+```excel
+=CODE(LEFT(A2, 1))
+=CODE(RIGHT(A2, 1))
+```
+
+`32` normal space hai, `160` non-breaking space, `10` line break.
+
+## 6. Pro Tips & Best Practices
+
+- **Raw data ko kabhi overwrite mat karein.** Alag columns ya sheet par cleaning karein.
+- **Excel Tables use karein.** `=TRIM([@[Raw Name]])` jaisa structured reference padhne mein aasan hai.
+- **Magic numbers se bachein.** `MID(A2,5,2)` sirf fixed-width codes ke liye theek hai. Length badal sakti ho to delimiter-based formula likhein.
+- **`IFERROR` soch-samajhkar lagayein.** Yeh asli errors bhi chhupa deta hai. `TEXTBEFORE` mein `if_not_found` behtar hai.
+- **`LET` se repetition hatayein** (Microsoft 365 / 2021+):
+
+```excel
+=LET(t, TRIM(A2), UPPER(LEFT(t, FIND("@", t) - 1)))
+```
+
+- **Calculation ke liye number, display ke liye formatting.** `TEXT` sirf tab, jab result kisi sentence ya export mein jana ho.
+- **Bade, recurring imports ke liye Power Query** par vichaar karein: steps save hote hain aur Refresh se dobara chalte hain.
+
+<Callout type="note">
+
+Real client ya personal data (phone, email, ID numbers) practice files mein use na karein. Dummy data rakhein.
+
+</Callout>
+
+## 7. Practice Exercises
+
+Pehle khud try karein. Solutions neeche alag section mein hain.
+
+### Task 1 (Easy): Names saaf karein
+
+| Row | A: Name |
+| --- | --- |
+| 2 | `"  aditi   RAO "` |
+| 3 | `"karan SINGH  "` |
+
+Proper case wala clean naam (B) aur uski length (C) nikaalein.
+
+### Task 2 (Medium): Email se details nikaalein
+
+| Row | A: Email |
+| --- | --- |
+| 2 | rohit.jain@infotech.in |
+| 3 | meera.nair@lawdesk.co.in |
+
+Nikaalein: username (B), domain (C), aur display name jaise `Rohit Jain` (D).
+
+### Task 3 (Challenge): Invoice codes convert karein
+
+| Row | A: Invoice |
+| --- | --- |
+| 2 | INV/2026/PUNE/00875 |
+| 3 | INV/2026/DELHI/01420 |
+
+1. City (B) nikaalein.
+2. Serial ko number (C) banayein.
+3. Naya code `PUNE-2026-00875` format mein (D) banayein.
+4. Saari cities ek cell mein `PUNE | DELHI` format mein jodein.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```excel
+B2: =PROPER(TRIM(A2))
+C2: =LEN(B2)
+```
+
+| Name | Length |
+| --- | --- |
+| Aditi Rao | 9 |
+| Karan Singh | 11 |
+
+### Solution 2
+
+```excel
+B2: =LEFT(A2, FIND("@", A2) - 1)
+C2: =MID(A2, FIND("@", A2) + 1, LEN(A2))
+D2: =PROPER(SUBSTITUTE(B2, ".", " "))
+```
+
+| Username | Domain | Display Name |
+| --- | --- | --- |
+| rohit.jain | infotech.in | Rohit Jain |
+| meera.nair | lawdesk.co.in | Meera Nair |
+
+Excel 365 alternative: `=TEXTBEFORE(A2,"@")` aur `=TEXTAFTER(A2,"@")`.
+
+### Solution 3
+
+**Excel 365 / 2024**
+
+```excel
+B2: =TEXTBEFORE(TEXTAFTER(A2, "/", 2), "/")
+C2: =VALUE(TEXTAFTER(A2, "/", -1))
+D2: =B2 & "-" & TEXTBEFORE(TEXTAFTER(A2, "/"), "/") & "-" & TEXT(C2, "00000")
+Cities: =TEXTJOIN(" | ", TRUE, B2:B3)
+```
+
+**Purana Excel** (yahan city hamesha position 10 se shuru hoti hai)
+
+```excel
+B2: =MID(A2, 10, FIND("/", A2, 10) - 10)
+C2: =VALUE(RIGHT(A2, 5))
+D2: =B2 & "-" & MID(A2, 5, 4) & "-" & TEXT(C2, "00000")
+Cities: =B2 & " | " & B3
+```
+
+| City | Serial | New Code |
+| --- | --- | --- |
+| PUNE | 875 | PUNE-2026-00875 |
+| DELHI | 1420 | DELHI-2026-01420 |
+
+Combined cell: `PUNE | DELHI`

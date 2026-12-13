@@ -1,0 +1,864 @@
+---
+title: "Power Query Use Cases: Dummy Data ke Saath 12 Real-World Implementations"
+description: "Ek RetailCo dummy dataset par Power Query ke 12 practical use cases: clean, combine folder, merge, data-quality check, unpivot, split, fill down, group by, pivot aur refresh. Har use case me steps, M code aur expected output."
+level: 11
+lesson: 2
+---
+
+{/* NOTE: Is lesson me <Callout type="tip | warning | note"> component use hua hai. Apne MDX setup me `Callout` ko components map me define/import karein. */}
+
+# Power Query Use Cases: Dummy Data ke Saath 12 Real-World Implementations
+
+Pichhle lesson me humne dekha ki Power Query **kya hai**. Is lesson me hum use **ek proper project par chalayenge**: ek chhoti company "RetailCo" ka dummy data, jisme jaan-boojh kar woh sab problems daali gayi hain jo asli office data me hoti hain (junk rows, extra spaces, duplicates, blank values, unmatched IDs, wide reports).
+
+Aap 12 use cases ek ke baad ek implement karenge, aur end me ek **refresh test** karenge: naya mahine ki file folder me daalo, **Refresh** dabao, poora report apne aap update.
+
+**Real-world scenario:** Aapko roz/weekly Sales Head ko report deni hai: "region-wise revenue, target vs actual, top customers, aur data quality issues." Aaj yeh sab manual hota hai (2-3 ghante). Is lesson ke end tak yeh ek click ka kaam ban jayega.
+
+<Callout type="note">
+Saath me ek **`power-query-dummy-data.zip`** diya gaya hai jisme saari CSV files hain (`Orders/`, `products.csv`, `customers.csv`, `targets_wide.csv`, `expenses_raw.csv`, `sales_report_blank.csv`, aur refresh test ke liye `extras/orders_2026_04.csv`). Is guide ke saare tables bhi neeche diye hain, to aap chahein to khud CSV bhi type kar sakte hain.
+</Callout>
+
+---
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye:**
+
+- Power Query ki basic samajh: Source → Applied Steps → Load (pichhla lesson)
+- Excel Tables, basic formulas, aur Pivot Table (Lessons 10.1-10.4)
+- Data types (text, number, date) ka farak
+
+**Is lesson ke key terms:**
+
+| Term | Matlab |
+| --- | --- |
+| Staging query | Aisi query jo sirf data laati hai (**Connection only**), aage doosri queries use karti hain |
+| Fact table | Transactions ka table (yahan: Orders) |
+| Dimension / Lookup table | Descriptions ka table (yahan: Products, Customers) |
+| Left Outer join | Pehle table ki saari rows + doosre se match (VLOOKUP jaisa) |
+| Left Anti join | Pehle table ki woh rows jinka doosre me **match nahi** hai |
+| Unpivot | Columns ko rows me badalna |
+| Pivot Column | Rows ko wapas columns me badalna |
+| Fill Down | Upar ki non-null value ko neeche ke blank cells me bharna |
+| Parameter | Ek naam wali value (jaise folder path) jo queries me reuse hoti hai |
+
+---
+
+## 2. Dummy Dataset: RetailCo
+
+Pehle folder banayein: `C:\PQ_Demo\` aur zip extract karke yeh structure rakhein:
+
+```text
+C:\PQ_Demo\
+├── Orders\
+│   ├── orders_2026_01.csv
+│   ├── orders_2026_02.csv
+│   └── orders_2026_03.csv
+├── products.csv
+├── customers.csv
+├── targets_wide.csv
+├── expenses_raw.csv
+├── sales_report_blank.csv
+└── extras\
+    └── orders_2026_04.csv      (sirf refresh test ke liye, abhi use na karein)
+```
+
+### 2.1 Orders (3 files, kul 22 rows jaisi files me stored hain)
+
+| File | OrderID | OrderDate | CustomerID | ProductID | Qty | UnitPrice | Region | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Jan | 1001 | 2026-01-05 | C001 | P101 | 2 | 50000 | `" North"` | Delivered |
+| Jan | 1002 | 2026-01-07 | C002 | P102 | 10 | 500 | south | delivered |
+| Jan | 1003 | 2026-01-12 | C003 | P103 | 3 | 12000 | `"East "` | Delivered |
+| Jan | 1004 | 2026-01-15 | C004 | P104 | 5 | 1500 | NORTH | Cancelled |
+| Jan | 1005 | 2026-01-18 | C002 | P101 | 1 | 50000 | South | Delivered |
+| Jan | 1005 | 2026-01-18 | C002 | P101 | 1 | 50000 | South | Delivered |
+| Jan | 1006 | 2026-01-22 | C005 | P102 | 20 | 500 | East | Returned |
+| Jan | 1007 | 2026-01-25 | C001 | P103 | 2 | 12000 | North | Delivered |
+| Jan | 1008 | 2026-01-28 | C999 | P105 | 4 | 2500 | South | Delivered |
+| Feb | 1009 | 2026-02-02 | C003 | P104 | 8 | 1500 | east | Delivered |
+| Feb | 1010 | 2026-02-05 | C001 | P101 | 1 | 50000 | North | Delivered |
+| Feb | 1011 | 2026-02-09 | C006 | P105 | 3 | 2500 | `" West"` | Delivered |
+| Feb | 1012 | 2026-02-14 | C004 | P999 | 2 | 3000 | North | Delivered |
+| Feb | 1013 | 2026-02-18 | C002 | P103 | 1 | 12000 | South | Cancelled |
+| Feb | 1014 | 2026-02-21 | C005 | P101 | 2 | 50000 | West | Delivered |
+| Feb | 1015 | 2026-02-26 | C006 | P102 | *(blank)* | 500 | West | Delivered |
+| Mar | 1016 | 2026-03-03 | C001 | P104 | 6 | 1500 | North | Delivered |
+| Mar | 1017 | 2026-03-08 | C003 | P101 | 1 | 50000 | East | Delivered |
+| Mar | 1018 | 2026-03-11 | C002 | P105 | 5 | 2500 | south | Delivered |
+| Mar | 1019 | 2026-03-15 | C004 | P103 | 2 | 12000 | NORTH | Returned |
+| Mar | 1020 | 2026-03-20 | C005 | P102 | 15 | 500 | West | Delivered |
+| Mar | 1021 | 2026-03-27 | C006 | P101 | 1 | 50000 | West | Delivered |
+
+**Jaan-boojh kar daali gayi problems:**
+
+| Problem | Kahan |
+| --- | --- |
+| Extra spaces aur inconsistent case (`" North"`, `NORTH`, `south`) | Region, Status |
+| Exact duplicate row | Order `1005` (Jan file me do baar) |
+| Blank Qty | Order `1015` |
+| Customer master me nahi | `C999` (Order `1008`) |
+| Product master me nahi | `P999` (Order `1012`) |
+| Non-delivered orders | Cancelled (2), Returned (2) |
+
+### 2.2 Products aur Customers
+
+**`products.csv`:**
+
+| ProductID | ProductName | Category | CostPrice |
+| --- | --- | --- | --- |
+| P101 | Laptop | Electronics | 42000 |
+| P102 | Mouse | Accessories | 300 |
+| P103 | Monitor | Electronics | 9000 |
+| P104 | Keyboard | Accessories | 900 |
+| P105 | Headset | Accessories | 1500 |
+
+**`customers.csv`:**
+
+| CustomerID | CustomerName | City | Segment |
+| --- | --- | --- | --- |
+| C001 | `"Sharma, Amit"` | Delhi | Corporate |
+| C002 | `"Verma, Neha"` | Pune | Consumer |
+| C003 | `"Singh, Ravi"` | Mumbai | Corporate |
+| C004 | `"Gupta, Priya"` | Delhi | Consumer |
+| C005 | `"Khan, Imran"` | Chennai | Small Business |
+| C006 | `"Das, Anita"` | Kolkata | Consumer |
+
+### 2.3 Baaki files
+
+**`targets_wide.csv`** (monthly targets, wide format):
+
+| Region | Jan | Feb | Mar |
+| --- | --- | --- | --- |
+| North | 150000 | 120000 | 100000 |
+| South | 120000 | 60000 | 90000 |
+| East | 80000 | 60000 | 70000 |
+| West | 20000 | 150000 | 100000 |
+
+**`expenses_raw.csv`** (title rows ke saath, text amounts `"1,200"`):
+
+| Line | Content |
+| --- | --- |
+| 1 | `Expense Report - Q1 2026` |
+| 2 | `Exported from Tally` |
+| 3 | `Date, Category, Vendor, Amount, PaidBy` |
+| 4 | `2026-01-03,` Travel (aage-peeche spaces), `Uber`, amount `"1,200"`, `amit` |
+| 5 | `2026-01-09`, Software, Zoom, amount `"3,500"`, `NEHA` |
+| 6 | *(row 5 ka exact duplicate)* |
+| 7 | `2026-01-15, Office, Staples, (blank), ravi` |
+| 8 | `2026-02-02, travel, IndiGo, "8,400", Priya` |
+| 9 | `2026-02-11, Office, Staples, "2,100", ravi` |
+
+**`sales_report_blank.csv`** (region sirf pehli baar likha hai, jaise report exports me hota hai):
+
+| Region | Rep | Amount |
+| --- | --- | --- |
+| North | Amit | 100000 |
+| *(blank)* | Priya | 7500 |
+| *(blank)* | Ravi | 24000 |
+| South | Neha | 55000 |
+| *(blank)* | Priya | 100000 |
+
+---
+
+## 3. Step-by-Step Guide: Project Setup
+
+### 3.1 Parameter banayein (folder path ek jagah)
+
+1. **Data > Get Data > Launch Power Query Editor** (ya koi bhi query open karein).
+2. **Home > Manage Parameters > New Parameter**.
+3. **Name:** `DataPath`, **Type:** `Text`, **Current Value:** `C:\PQ_Demo\` (end me `\` zaroori hai). **OK**.
+
+Ab har query me `DataPath & "products.csv"` jaisa use hoga. Folder badalne par sirf parameter ki value badalni hogi.
+
+### 3.2 Query architecture (naming ek baar sochkar)
+
+| Query | Type | Load | Kaam |
+| --- | --- | --- | --- |
+| `DataPath` | Parameter | n/a | Folder path |
+| `qryOrdersRaw` | Staging | Connection only | Folder se saari order files combine |
+| `qryOrdersClean` | Cleaning | Connection only | Standardize, duplicate hatana, Revenue |
+| `qryProducts`, `qryCustomers` | Lookup | Connection only | Master data |
+| `qryOrdersModel` | **Final** | **Table / Data Model** | Merge + calculated columns, reports ke liye |
+| `qryDQ_Customers`, `qryDQ_Products` | Data quality | Table | Unmatched IDs ki list |
+| `qryTargetVsActual` | Final | Table | Target comparison |
+| `qryExpensesClean`, `qryCustomerNames`, `qrySalesFilled` | Final | Table | Chhote use cases |
+
+### 3.3 Har query ka standard workflow
+
+1. **Data > Get Data > ...** se source chunein > **Transform Data**.
+2. Steps banayein (is lesson me M code diya hai; aap UI se bhi bana sakte hain).
+3. Query ka naam badlein (Query Settings > Name).
+4. **Home > Close & Load To...** > **Only Create Connection** (staging) ya **Table** (final).
+
+M code ko dekhne/paste karne ke liye: **Home > Advanced Editor**. Naya blank query: **Get Data > From Other Sources > Blank Query**, phir Advanced Editor me paste.
+
+<Callout type="tip">
+Agar aap code paste karte hain to pehle `DataPath` parameter zaroor banayein, warna `Expression.Error: The name 'DataPath' wasn't recognized` aayega.
+</Callout>
+
+---
+
+## 4. Syntax, Formulas, or Feature Breakdown
+
+### 4.1 Use Case → Feature Map
+
+| # | Use case | Main Power Query feature | Business problem |
+| --- | --- | --- | --- |
+| 1 | Messy export saaf karna | Skip rows, Trim, Proper, Replace, Types | Roz ki manual cleaning |
+| 2 | Monthly files combine | From Folder | Copy-paste se 12 files jodna |
+| 3 | Data standardize | Transform columns, Distinct | Inconsistent data se galat totals |
+| 4 | Master data se enrich | Merge (Left Outer) | VLOOKUP slow aur fragile |
+| 5 | Data quality check | Merge (Left Anti) | Unmatched IDs chhup jaana |
+| 6 | Date aur bucket columns | Custom / Conditional column | Reporting dimensions banana |
+| 7 | Summary tables | Group By | Pivot ki jagah query-level summary |
+| 8 | Target vs Actual | Unpivot + Merge on 2 keys | Wide report ko compare karna |
+| 9 | Name split | Split Column | "Last, First" ko alag karna |
+| 10 | Blank cells bharna | Fill Down | Report-style exports |
+| 11 | Matrix report | Pivot Column | Long data ko cross-tab banana |
+| 12 | Auto-update | Parameter + Refresh | Har mahine dobara kaam |
+
+### 4.2 M ke patterns jo baar-baar aayenge
+
+| Pattern | Meaning | Example |
+| --- | --- | --- |
+| `each [Col]` | Har row ke liye us row ka column | `each [Qty] * [UnitPrice]` |
+| `_` | Current value (`each` ke andar) | `each Text.Trim(_)` |
+| `type text`, `type number`, `Int64.Type` | Column type | `{"Qty", Int64.Type}` |
+| `null` | Missing value (blank nahi) | `Replacer.ReplaceValue` se `null` replace |
+| `Table.NestedJoin` + `Table.ExpandTableColumn` | Merge + expand | Use Case 4 |
+| `List.Sum([Revenue])` | Group By ke andar sum | Use Case 7 |
+| `Parameter & "file.csv"` | Path banana | `DataPath & "products.csv"` |
+
+---
+
+## 5. Realistic Worked Examples: 12 Use Cases
+
+### Use Case 1: Messy Export Saaf Karna (`expenses_raw.csv`)
+
+**Problem:** Title rows, text amounts (`"1,200"`), extra spaces, inconsistent case, duplicate aur blank amount.
+
+**Steps (UI):**
+
+1. **Get Data > From File > From Text/CSV** > `expenses_raw.csv` > **Transform Data**.
+2. **Home > Remove Rows > Remove Top Rows:** `2`.
+3. **Use First Row as Headers.**
+4. `Category`, `PaidBy` select karein > **Transform > Format > Trim**, phir **Capitalize Each Word**.
+5. `Amount` me comma hatayein: **Transform > Replace Values**: `,` ko khali se.
+6. Types: `Date` = Date, `Amount` = Decimal Number.
+7. Sab columns select karke **Remove Duplicates**.
+8. `Amount` filter: **null hata dein** (blank amount wali row).
+9. Query ka naam `qryExpensesClean`, **Close & Load**.
+
+**M code:**
+
+```m
+let
+    Source    = Csv.Document(File.Contents(DataPath & "expenses_raw.csv"), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    SkipTitle = Table.Skip(Source, 2),
+    Headers   = Table.PromoteHeaders(SkipTitle, [PromoteAllScalars=true]),
+    Blank     = Table.ReplaceValue(Headers, "", null, Replacer.ReplaceValue, {"Amount"}),
+    Texts     = Table.TransformColumns(Blank, {{"Category", each Text.Proper(Text.Trim(_)), type text}, {"PaidBy", each Text.Proper(Text.Trim(_)), type text}}),
+    NoComma   = Table.TransformColumns(Texts, {{"Amount", each if _ = null then null else Text.Replace(_, ",", ""), type text}}),
+    Typed     = Table.TransformColumnTypes(NoComma, {{"Date", type date}, {"Amount", type number}}),
+    Dedupe    = Table.Distinct(Typed),
+    HasAmount = Table.SelectRows(Dedupe, each [Amount] <> null)
+in
+    HasAmount
+```
+
+**Output:**
+
+| Date | Category | Vendor | Amount | PaidBy |
+| --- | --- | --- | --- | --- |
+| 2026-01-03 | Travel | Uber | 1200 | Amit |
+| 2026-01-09 | Software | Zoom | 3500 | Neha |
+| 2026-02-02 | Travel | IndiGo | 8400 | Priya |
+| 2026-02-11 | Office | Staples | 2100 | Ravi |
+
+Total expense = **15,200**. (9 lines → 6 data rows → duplicate hata → blank amount wali row hata → 4 rows.)
+
+---
+
+### Use Case 2: Folder ki Saari Order Files Combine Karna
+
+**Problem:** Har mahine ek nayi CSV aati hai. Copy-paste se files jodna time-taking aur error-prone hai.
+
+**Steps (UI):**
+
+1. **Data > Get Data > From File > From Folder** > `C:\PQ_Demo\Orders` > **Combine > Combine & Transform Data**.
+2. Sample file chunein > **OK**.
+3. Query ko `qryOrdersRaw` naam dein, **Close & Load To... > Only Create Connection**.
+
+**M code (manual version, jo helper queries ke bina same kaam karta hai):**
+
+```m
+let
+    Source   = Folder.Files(DataPath & "Orders"),
+    CsvOnly  = Table.SelectRows(Source, each Text.EndsWith([Name], ".csv")),
+    Parsed   = Table.AddColumn(CsvOnly, "Data", each Table.PromoteHeaders(Csv.Document([Content], [Delimiter=",", Encoding=65001]), [PromoteAllScalars=true])),
+    Keep     = Table.SelectColumns(Parsed, {"Name", "Data"}),
+    Expanded = Table.ExpandTableColumn(Keep, "Data", {"OrderID", "OrderDate", "CustomerID", "ProductID", "Qty", "UnitPrice", "Region", "Status"}),
+    Renamed  = Table.RenameColumns(Expanded, {{"Name", "SourceFile"}})
+in
+    Renamed
+```
+
+**Output:** **22 rows** (Jan 9 + Feb 7 + Mar 6), pehla column `SourceFile` (`orders_2026_01.csv` etc.). Saare columns abhi text hain (types agle use case me set honge). Raw data (duplicate, spaces, blank Qty) abhi bhi waisa hi hai, jo is stage par sahi hai.
+
+---
+
+### Use Case 3: Orders ko Standardize aur Clean Karna
+
+**Problem:** `" North"`, `NORTH`, `south` alag-alag groups ban jayenge, duplicate order revenue double karega, aur blank Qty calculation tod dega.
+
+**Steps (UI):**
+
+1. `qryOrdersRaw` ko reference karke nayi query banayein (right-click > **Reference**), naam `qryOrdersClean`.
+2. `Region`, `Status` > **Trim**, phir **Capitalize Each Word**.
+3. Types set karein: `OrderID` Whole Number, `OrderDate` Date, `Qty` Whole Number, `UnitPrice` Decimal.
+4. **Remove Duplicates** sirf `OrderID` column select karke (order ID unique honi chahiye).
+5. `Qty` me `null` ko `0` se replace karein.
+6. **Add Column > Custom Column:** `Revenue = [Qty] * [UnitPrice]`.
+7. **Close & Load To... > Only Create Connection.**
+
+**M code:**
+
+```m
+let
+    Source  = qryOrdersRaw,
+    Texts   = Table.TransformColumns(Source, {{"Region", each Text.Proper(Text.Trim(_)), type text}, {"Status", each Text.Proper(Text.Trim(_)), type text}}),
+    Blank   = Table.ReplaceValue(Texts, "", null, Replacer.ReplaceValue, {"Qty"}),
+    Typed   = Table.TransformColumnTypes(Blank, {{"OrderID", Int64.Type}, {"OrderDate", type date}, {"CustomerID", type text}, {"ProductID", type text}, {"Qty", Int64.Type}, {"UnitPrice", type number}}),
+    Dedupe  = Table.Distinct(Typed, {"OrderID"}),
+    FillQty = Table.ReplaceValue(Dedupe, null, 0, Replacer.ReplaceValue, {"Qty"}),
+    Revenue = Table.AddColumn(FillQty, "Revenue", each [Qty] * [UnitPrice], type number)
+in
+    Revenue
+```
+
+**Output:** **21 rows** (duplicate `1005` hata). Status counts: Delivered **17**, Cancelled **2**, Returned **2**. Order `1015` ka Qty `0`, Revenue `0`.
+
+| Status | Rows | Revenue |
+| --- | --- | --- |
+| Delivered | 17 | 529,500 |
+| Cancelled | 2 | 19,500 |
+| Returned | 2 | 34,000 |
+
+---
+
+### Use Case 4: Products aur Customers se Merge (VLOOKUP ki Jagah)
+
+**Problem:** Orders me sirf IDs hain. Report ke liye ProductName, Category, CustomerName, City chahiye, aur Profit nikaalna hai.
+
+**Pehle lookup queries banayein** (Connection only):
+
+```m
+// qryProducts
+let
+    Source = Csv.Document(File.Contents(DataPath & "products.csv"), [Delimiter=",", Encoding=65001]),
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Typed = Table.TransformColumnTypes(Headers, {{"ProductID", type text}, {"ProductName", type text}, {"Category", type text}, {"CostPrice", type number}})
+in
+    Typed
+```
+
+```m
+// qryCustomers
+let
+    Source = Csv.Document(File.Contents(DataPath & "customers.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Typed = Table.TransformColumnTypes(Headers, {{"CustomerID", type text}, {"CustomerName", type text}, {"City", type text}, {"Segment", type text}})
+in
+    Typed
+```
+
+**Steps (UI) for `qryOrdersModel`:**
+
+1. `qryOrdersClean` ko **Reference** karke nayi query `qryOrdersModel` banayein.
+2. **Home > Merge Queries** > `qryProducts` > `ProductID` dono me > **Left Outer** > expand: `ProductName`, `Category`, `CostPrice` (prefix off).
+3. Dobara **Merge Queries** > `qryCustomers` > `CustomerID` > **Left Outer** > expand: `CustomerName`, `City`, `Segment`.
+4. **Add Column > Custom Column:** `Profit = [Revenue] - [Qty] * [CostPrice]`.
+5. `Category` ke `null` ko `Unknown` se replace karein.
+
+**M code:**
+
+```m
+let
+    Source    = qryOrdersClean,
+    MProd     = Table.NestedJoin(Source, {"ProductID"}, qryProducts, {"ProductID"}, "Prod", JoinKind.LeftOuter),
+    ExpProd   = Table.ExpandTableColumn(MProd, "Prod", {"ProductName", "Category", "CostPrice"}),
+    MCust     = Table.NestedJoin(ExpProd, {"CustomerID"}, qryCustomers, {"CustomerID"}, "Cust", JoinKind.LeftOuter),
+    ExpCust   = Table.ExpandTableColumn(MCust, "Cust", {"CustomerName", "City", "Segment"}),
+    Profit    = Table.AddColumn(ExpCust, "Profit", each [Revenue] - [Qty] * [CostPrice], type number),
+    CatFix    = Table.ReplaceValue(Profit, null, "Unknown", Replacer.ReplaceValue, {"Category"})
+in
+    CatFix
+```
+
+**Output (selected columns, 21 rows):**
+
+| OrderID | Region | Status | Revenue | Category | Profit | CustomerName |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1001 | North | Delivered | 100000 | Electronics | 16000 | Sharma, Amit |
+| 1002 | South | Delivered | 5000 | Accessories | 2000 | Verma, Neha |
+| 1003 | East | Delivered | 36000 | Electronics | 9000 | Singh, Ravi |
+| 1004 | North | Cancelled | 7500 | Accessories | 3000 | Gupta, Priya |
+| 1005 | South | Delivered | 50000 | Electronics | 8000 | Verma, Neha |
+| 1006 | East | Returned | 10000 | Accessories | 4000 | Khan, Imran |
+| 1007 | North | Delivered | 24000 | Electronics | 6000 | Sharma, Amit |
+| 1008 | South | Delivered | 10000 | Accessories | 4000 | null |
+| 1009 | East | Delivered | 12000 | Accessories | 4800 | Singh, Ravi |
+| 1010 | North | Delivered | 50000 | Electronics | 8000 | Sharma, Amit |
+| 1011 | West | Delivered | 7500 | Accessories | 3000 | Das, Anita |
+| 1012 | North | Delivered | 6000 | Unknown | null | Gupta, Priya |
+| 1013 | South | Cancelled | 12000 | Electronics | 3000 | Verma, Neha |
+| 1014 | West | Delivered | 100000 | Electronics | 16000 | Khan, Imran |
+| 1015 | West | Delivered | 0 | Accessories | 0 | Das, Anita |
+| 1016 | North | Delivered | 9000 | Accessories | 3600 | Sharma, Amit |
+| 1017 | East | Delivered | 50000 | Electronics | 8000 | Singh, Ravi |
+| 1018 | South | Delivered | 12500 | Accessories | 5000 | Verma, Neha |
+| 1019 | North | Returned | 24000 | Electronics | 6000 | Gupta, Priya |
+| 1020 | West | Delivered | 7500 | Accessories | 3000 | Khan, Imran |
+| 1021 | West | Delivered | 50000 | Electronics | 8000 | Das, Anita |
+
+`1008` (customer `C999`) aur `1012` (product `P999`) me `null` aaya, jo agle use case ka input hai.
+
+---
+
+### Use Case 5: Data Quality Check (Left Anti Join)
+
+**Problem:** Merge me jo IDs match nahi hue, woh silently `null` ban gaye. Business ko unki list chahiye taaki master data theek ho.
+
+**Steps (UI):**
+
+1. `qryOrdersClean` se naya query `qryDQ_Customers` banayein (Reference).
+2. **Merge Queries** > `qryCustomers`, `CustomerID` > Join Kind: **Left Anti (rows only in first)**.
+3. Merge se bana naya column hatayein, aur sirf `OrderID`, `CustomerID` rakhein.
+4. Isi tarah `qryDQ_Products` banayein (`ProductID` par `qryProducts` ke saath).
+5. Dono ko **Table** me load karein.
+
+**M code (customers):**
+
+```m
+let
+    Source  = qryOrdersClean,
+    NoMatch = Table.NestedJoin(Source, {"CustomerID"}, qryCustomers, {"CustomerID"}, "m", JoinKind.LeftAnti),
+    Slim    = Table.SelectColumns(NoMatch, {"OrderID", "CustomerID", "Region", "Revenue"})
+in
+    Slim
+```
+
+**Output (`qryDQ_Customers`):**
+
+| OrderID | CustomerID | Region | Revenue |
+| --- | --- | --- | --- |
+| 1008 | C999 | South | 10000 |
+
+**Output (`qryDQ_Products`):** ProductID `P999`, Order `1012`, Revenue `6000` (same pattern).
+
+<Callout type="tip">
+Dono DQ tables "empty" aane ka matlab hai data clean hai. Inhe dashboard ke ek corner me dikhayein taaki master-data problems turant nazar aayein.
+</Callout>
+
+---
+
+### Use Case 6: Date Parts aur Order-Size Bucket
+
+**Problem:** Reporting ke liye Month, Quarter, aur "Large/Medium/Small" jaisi grouping chahiye, jo raw data me nahi hai.
+
+**Steps (UI):**
+
+1. `qryOrdersModel` me **Add Column > Custom Column** se teen columns banayein (neeche formulas).
+2. `Status` filter: sirf **Delivered** (alag query `qryDelivered`, Reference se).
+
+**M code (`qryDelivered`):**
+
+```m
+let
+    Source    = qryOrdersModel,
+    Delivered = Table.SelectRows(Source, each [Status] = "Delivered"),
+    Month     = Table.AddColumn(Delivered, "Month", each Date.ToText([OrderDate], [Format="MMM", Culture="en-US"]), type text),
+    Quarter   = Table.AddColumn(Month, "Quarter", each "Q" & Text.From(Date.QuarterOfYear([OrderDate])), type text),
+    Size      = Table.AddColumn(Quarter, "OrderSize", each if [Revenue] >= 50000 then "Large" else if [Revenue] >= 10000 then "Medium" else "Small", type text)
+in
+    Size
+```
+
+**Rule:** `Large` = 50,000 ya zyada, `Medium` = 10,000 se 49,999, `Small` = 10,000 se kam.
+
+**Output:** 17 delivered orders, sab `Q1`.
+
+| OrderSize | Orders | OrderIDs |
+| --- | --- | --- |
+| Large | 6 | 1001, 1005, 1010, 1014, 1017, 1021 |
+| Medium | 5 | 1003, 1007, 1008, 1009, 1018 |
+| Small | 6 | 1002, 1011, 1012, 1015, 1016, 1020 |
+
+---
+
+### Use Case 7: Group By (Region, Category, Month)
+
+**Problem:** Roz ek Pivot banane ki jagah, query-level summary chahiye jo doosre reports ka source ban sake.
+
+**Steps (UI):** `qryDelivered` ko Reference karein > **Transform > Group By** > Group by `Region` > New columns: `Revenue` (Sum of `Revenue`), `Orders` (Count Rows).
+
+**M code (region summary):**
+
+```m
+let
+    Source = qryDelivered,
+    Grouped = Table.Group(Source, {"Region"}, {{"Revenue", each List.Sum([Revenue]), type number}, {"Orders", each Table.RowCount(_), Int64.Type}}),
+    WithAvg = Table.AddColumn(Grouped, "AvgOrderValue", each [Revenue] / [Orders], type number),
+    Sorted  = Table.Sort(WithAvg, {{"Revenue", Order.Descending}})
+in
+    Sorted
+```
+
+**Output (Region summary):**
+
+| Region | Revenue | Orders | AvgOrderValue |
+| --- | --- | --- | --- |
+| North | 189000 | 5 | 37800 |
+| West | 165000 | 5 | 33000 |
+| East | 98000 | 3 | 32666.67 |
+| South | 77500 | 4 | 19375 |
+| **Total** | **529500** | **17** | |
+
+**Category summary** (`Group By` `Category`, Sum `Revenue` aur Sum `Profit`):
+
+| Category | Revenue | Profit |
+| --- | --- | --- |
+| Electronics | 460000 | 79000 |
+| Accessories | 63500 | 25400 |
+| Unknown | 6000 | null (cost price missing) |
+
+**Month summary:** Jan **225,000**, Feb **175,500**, Mar **129,000** (total 529,500).
+
+---
+
+### Use Case 8: Target vs Actual (Unpivot + Two-Key Merge)
+
+**Problem:** Targets wide format me hain (Jan, Feb, Mar columns). Actuals long format me. Dono ko Region + Month par jodna hai.
+
+**Steps (UI):**
+
+1. `targets_wide.csv` load karein (`qryTargets`), `Region` select karke **Unpivot Other Columns**; `Attribute` → `Month`, `Value` → `Target` (Whole Number).
+2. Actuals ke liye `qryDelivered` se **Group By** `Region` aur `Month` (Sum `Revenue` → `Actual`), query `qryActuals`.
+3. `qryTargets` me **Merge Queries** > `qryActuals`: pehle table me `Region` select karein, `Ctrl` dabakar `Month`; doosre table me bhi usi order me `Region`, `Month`. **Left Outer**.
+4. `Actual` expand karein; `null` ko `0` karein.
+5. Custom columns: `Variance = [Actual] - [Target]`, `Achievement = [Actual] / [Target]`.
+
+**M code:**
+
+```m
+let
+    Source   = Csv.Document(File.Contents(DataPath & "targets_wide.csv"), [Delimiter=",", Encoding=65001]),
+    Headers  = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Unpiv    = Table.UnpivotOtherColumns(Headers, {"Region"}, "Month", "Target"),
+    TypedT   = Table.TransformColumnTypes(Unpiv, {{"Target", Int64.Type}}),
+    Joined   = Table.NestedJoin(TypedT, {"Region", "Month"}, qryActuals, {"Region", "Month"}, "A", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Joined, "A", {"Actual"}),
+    NoNull   = Table.ReplaceValue(Expanded, null, 0, Replacer.ReplaceValue, {"Actual"}),
+    Variance = Table.AddColumn(NoNull, "Variance", each [Actual] - [Target], type number),
+    Achieve  = Table.AddColumn(Variance, "Achievement", each [Actual] / [Target], Percentage.Type)
+in
+    Achieve
+```
+
+`qryActuals` M:
+
+```m
+let
+    Source  = qryDelivered,
+    Grouped = Table.Group(Source, {"Region", "Month"}, {{"Actual", each List.Sum([Revenue]), type number}})
+in
+    Grouped
+```
+
+**Output (12 rows):**
+
+| Region | Month | Target | Actual | Variance | Achievement |
+| --- | --- | --- | --- | --- | --- |
+| North | Jan | 150000 | 124000 | -26000 | 82.7% |
+| South | Jan | 120000 | 65000 | -55000 | 54.2% |
+| East | Jan | 80000 | 36000 | -44000 | 45.0% |
+| West | Jan | 20000 | 0 | -20000 | 0.0% |
+| North | Feb | 120000 | 56000 | -64000 | 46.7% |
+| South | Feb | 60000 | 0 | -60000 | 0.0% |
+| East | Feb | 60000 | 12000 | -48000 | 20.0% |
+| West | Feb | 150000 | 107500 | -42500 | 71.7% |
+| North | Mar | 100000 | 9000 | -91000 | 9.0% |
+| South | Mar | 90000 | 12500 | -77500 | 13.9% |
+| East | Mar | 70000 | 50000 | -20000 | 71.4% |
+| West | Mar | 100000 | 57500 | -42500 | 57.5% |
+
+**Region totals:** North 51.1%, West 61.1%, East 46.7%, South 28.7%. **Overall:** Target 1,120,000 vs Actual 529,500 = **47.3%**.
+
+<Callout type="note">
+Month text (`Jan`) dono queries me bilkul same hona chahiye (case aur spelling), warna merge match nahi karega. Isliye `Date.ToText(..., "MMM", "en-US")` use hua hai.
+</Callout>
+
+---
+
+### Use Case 9: Name Split (`"Sharma, Amit"` → First, Last, Full)
+
+**Problem:** Customer name `Last, First` format me hai. Mail-merge aur dashboards ke liye `Amit Sharma` chahiye.
+
+**Steps (UI):** `qryCustomers` Reference > `CustomerName` select > **Transform > Split Column > By Delimiter** > custom `,` > **Left-most** nahi, **Each occurrence** > phir `Trim`.
+
+**M code (`qryCustomerNames`):**
+
+```m
+let
+    Source = qryCustomers,
+    Split  = Table.SplitColumn(Source, "CustomerName", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"LastName", "FirstName"}),
+    Trim   = Table.TransformColumns(Split, {{"LastName", Text.Trim, type text}, {"FirstName", Text.Trim, type text}}),
+    Full   = Table.AddColumn(Trim, "FullName", each [FirstName] & " " & [LastName], type text)
+in
+    Full
+```
+
+**Output:**
+
+| CustomerID | LastName | FirstName | FullName | City |
+| --- | --- | --- | --- | --- |
+| C001 | Sharma | Amit | Amit Sharma | Delhi |
+| C002 | Verma | Neha | Neha Verma | Pune |
+| C003 | Singh | Ravi | Ravi Singh | Mumbai |
+| C004 | Gupta | Priya | Priya Gupta | Delhi |
+| C005 | Khan | Imran | Imran Khan | Chennai |
+| C006 | Das | Anita | Anita Das | Kolkata |
+
+---
+
+### Use Case 10: Fill Down (Report-Style Blank Cells)
+
+**Problem:** ERP exports me Region sirf group ke pehle row me hota hai. Is form me sort/filter/pivot sab galat chalte hain.
+
+**Steps (UI):** `sales_report_blank.csv` load > `Region` select > **Transform > Fill > Down**. (Agar blank cells empty text hain, pehle **Replace Values** se `""` ko `null` karein.)
+
+**M code (`qrySalesFilled`):**
+
+```m
+let
+    Source = Csv.Document(File.Contents(DataPath & "sales_report_blank.csv"), [Delimiter=",", Encoding=65001]),
+    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Nulls  = Table.ReplaceValue(Headers, "", null, Replacer.ReplaceValue, {"Region"}),
+    Filled = Table.FillDown(Nulls, {"Region"}),
+    Typed  = Table.TransformColumnTypes(Filled, {{"Amount", Int64.Type}})
+in
+    Typed
+```
+
+**Output:**
+
+| Region | Rep | Amount |
+| --- | --- | --- |
+| North | Amit | 100000 |
+| North | Priya | 7500 |
+| North | Ravi | 24000 |
+| South | Neha | 55000 |
+| South | Priya | 100000 |
+
+Ab Region-wise total: North **131,500**, South **155,000**.
+
+---
+
+### Use Case 11: Pivot Column (Long Data se Matrix Report)
+
+**Problem:** Management ko Region x Month matrix chahiye. Data long format me hai.
+
+**Steps (UI):** `qryActuals` ko Reference > `Month` select > **Transform > Pivot Column** > Values Column: `Actual` > Aggregate: **Sum**.
+
+**M code (`qryRegionMonthMatrix`):**
+
+```m
+let
+    Source  = qryActuals,
+    Pivoted = Table.Pivot(Source, {"Jan", "Feb", "Mar"}, "Month", "Actual", List.Sum),
+    Filled  = Table.ReplaceValue(Pivoted, null, 0, Replacer.ReplaceValue, {"Jan", "Feb", "Mar"}),
+    Total   = Table.AddColumn(Filled, "Total", each [Jan] + [Feb] + [Mar], type number)
+in
+    Total
+```
+
+**Output:**
+
+| Region | Jan | Feb | Mar | Total |
+| --- | --- | --- | --- | --- |
+| East | 36000 | 12000 | 50000 | 98000 |
+| North | 124000 | 56000 | 9000 | 189000 |
+| South | 65000 | 0 | 12500 | 77500 |
+| West | 0 | 107500 | 57500 | 165000 |
+| **Total** | **225000** | **175500** | **129000** | **529500** |
+
+<Callout type="warning">
+Month list (`{"Jan","Feb","Mar"}`) hardcoded hai. April aane par naya column nahi banega. Dynamic karne ke liye `List.Distinct(Source[Month])` use karein, ya matrix ke liye Excel Pivot Table (jo apne aap naye month le leta hai).
+</Callout>
+
+---
+
+### Use Case 12: Refresh Test (Naya Mahina Aaya!)
+
+**Problem:** April ka data aaya. Kya poora report bina kuch badle update ho jata hai?
+
+**Test:**
+
+1. `extras\orders_2026_04.csv` ko `C:\PQ_Demo\Orders\` me copy karein (2 naye orders: `1022` North Mouse 10 x 500, `1023` East Monitor 1 x 12000, dono Delivered).
+2. **Data > Refresh All** (Windows: `Ctrl + Alt + F5`).
+
+**Expected changes:**
+
+| Metric | Pehle (Jan-Mar) | Refresh ke baad |
+| --- | --- | --- |
+| Total order rows (deduped) | 21 | **23** |
+| Delivered orders | 17 | **19** |
+| Delivered revenue | 529,500 | **546,500** |
+| North revenue | 189,000 | **194,000** |
+| East revenue | 98,000 | **110,000** |
+| South / West revenue | 77,500 / 165,000 | 77,500 / 165,000 (no change) |
+
+Koi query edit nahi, koi formula copy nahi. `SourceFile` column me `orders_2026_04.csv` bhi dikhega.
+
+<Callout type="note">
+Target vs Actual (Use Case 8) April ke liye 0 target dikhayega ya nahi dikhayega, kyunki `targets_wide.csv` me sirf Jan-Mar hain. Naya month ka target add karna ek alag maintenance step hai.
+</Callout>
+
+---
+
+### 5.13 Final Report: Load Strategy
+
+Reports ke liye Pivot Table `qryOrdersModel` (ya `qryDelivered`) par banayein:
+
+1. `qryOrdersModel` ko **Close & Load To... > PivotTable Report** (ya **Add this data to the Data Model** agar rows bahut hon).
+2. Pivot: Rows `Region`, Columns `Month`, Values `Sum of Revenue`; Slicers: `Status`, `Category`, `Segment`.
+3. `qryDQ_Customers`, `qryDQ_Products` ko ek "Data Quality" sheet par Table me load karein.
+4. `qryTargetVsActual` par Conditional Formatting: `Achievement` < 50% red, 50-80% yellow, 80%+ green.
+
+**Dashboard kuch aisa dikhega:** Total Revenue 529,500 (Delivered), Overall Achievement 47.3%, Top region North (189,000), aur 2 data-quality alerts (C999, P999).
+
+---
+
+## 6. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `The name 'DataPath' wasn't recognized` | Parameter bana nahi ya naam alag hai | Parameter ka naam bilkul `DataPath` rakhein (case-sensitive) |
+| `DataSource.NotFound` | Path ke end me `\` nahi ya folder alag hai | `C:\PQ_Demo\` aur folder structure check karein |
+| `Expression.Error: The column 'Qty' of the table wasn't found` | Header ka naam badal gaya ya extra spaces | Step ke column name ko data se match karein |
+| `DataFormat.Error: couldn't convert to Number` (`Amount`) | `"1,200"` jaise comma wale text ya `N/A` | Pehle `Text.Replace(_, ",", "")`, ya Locale ke saath **Change Type** |
+| Duplicate nahi hata | Distinct sab columns par chal raha hai aur `SourceFile` alag hai | `Table.Distinct(Typed, {"OrderID"})` (key column par) |
+| Merge ke baad rows badh gayi | Lookup table me duplicate keys | Lookup table me pehle `Remove Duplicates` |
+| Merge match nahi kar raha | Key me space ya type mismatch | Dono keys par `Trim` aur same type |
+| Target vs Actual me `null` | Region ya Month spelling mismatch (`North` vs `north`) | Dono taraf same cleaning (Trim + Proper) |
+| `Fill Down` kaam nahi kar raha | Blank cells `null` nahi, empty text `""` hain | Pehle `Replace Values`: `""` → `null` |
+| Pivot Column me naya month nahi aaya | Month list hardcoded | `List.Distinct()` use karein ya Excel Pivot |
+| Refresh par purane columns/errors | Source schema badla | Query ke Applied Steps check karein; `MissingField.Ignore` use karein |
+| Slow refresh | Bade folder par pehle filter nahi kiya | Rows/columns **pehle** filter karein, staging query alag rakhein |
+| Dates swap ho gayi (`05/01` vs `01/05`) | Locale mismatch | **Change Type > Using Locale** |
+| `Formula.Firewall` | Do sources ek hi step me mil rahe hain | Staging queries alag rakhein (jaisa is lesson me hai), privacy level theek karein |
+
+---
+
+## 7. Pro Tips & Best Practices
+
+- **Layers rakhein:** Raw → Clean → Model → Report. Har layer alag query, taaki ek jagah fix karne par sab update ho.
+- **`Table.Distinct` hamesha business key par** (`OrderID`), poori row par nahi, jab tak aap exact duplicates hi hatana na chahein.
+- **Left Outer merge ke baad hamesha Left Anti se unmatched check karein** (Use Case 5). Silent `null` sabse khatarnak hota hai.
+- **Row counts compare karein:** Raw 22 → Clean 21 → Delivered 17. Agar ek step me numbers kam hon aur aap explain na kar sakein, to step galat hai.
+- **Totals cross-check karein:** Region, Month, aur Category summaries sab 529,500 par milte hain. Yeh built-in sanity check hai.
+- **Naming convention:** `qry...` queries, `DataPath` jaisi parameters, `Step names` readable (Rename Step).
+- **Hardcoding kam karein:** paths ko parameter me, thresholds (`50000`, `10000`) ko parameter ya lookup table me rakhein.
+- **Staging queries ko Connection only rakhein** taaki workbook me bekaar tables na bane.
+- **Documentation:** har complex step par M comment (`// reason`) likhein, aur ek "ReadMe" sheet me queries ki list rakhein.
+- **AI ka sahi use:** M code ka draft AI se banwayein, phir is lesson jaise **row counts aur totals** se verify karein.
+
+---
+
+## 8. Practice Exercises (With Solutions)
+
+Pehle khud try karein, phir **Solutions** dekhein.
+
+### Exercise 1 (Easy): Expense Summary
+
+`qryExpensesClean` se **Category-wise total** nikaaliye (Group By).
+
+### Exercise 2 (Medium): Top Customers
+
+`qryDelivered` aur `qryCustomerNames` ka use karke **Top 3 customers by revenue** (FullName ke saath) banaiye. `C999` jaise unmatched customer ko kaise treat karenge?
+
+### Exercise 3 (Challenge): Profit Matrix
+
+`Category` x `Month` ka **Profit matrix** (sirf Delivered orders, `Unknown` category ko chhod kar) banaiye, aur batayiye ki kaun si category ka profit month-on-month **badh** raha hai aur kaun si ka **ghat** raha hai.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```m
+let
+    Source  = qryExpensesClean,
+    Grouped = Table.Group(Source, {"Category"}, {{"Total", each List.Sum([Amount]), type number}}),
+    Sorted  = Table.Sort(Grouped, {{"Total", Order.Descending}})
+in
+    Sorted
+```
+
+| Category | Total |
+| --- | --- |
+| Travel | 9600 |
+| Software | 3500 |
+| Office | 2100 |
+
+Total = **15,200**, jo Use Case 1 ke total se match karta hai.
+
+### Solution 2
+
+```m
+let
+    Source   = qryDelivered,
+    Grouped  = Table.Group(Source, {"CustomerID"}, {{"Revenue", each List.Sum([Revenue]), type number}}),
+    Joined   = Table.NestedJoin(Grouped, {"CustomerID"}, qryCustomerNames, {"CustomerID"}, "C", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Joined, "C", {"FullName"}),
+    NameFix  = Table.ReplaceValue(Expanded, null, "Unknown customer", Replacer.ReplaceValue, {"FullName"}),
+    Sorted   = Table.Sort(NameFix, {{"Revenue", Order.Descending}}),
+    Top3     = Table.FirstN(Sorted, 3)
+in
+    Top3
+```
+
+| CustomerID | Revenue | FullName |
+| --- | --- | --- |
+| C001 | 183000 | Amit Sharma |
+| C005 | 107500 | Imran Khan |
+| C003 | 98000 | Ravi Singh |
+
+`C999` ka revenue (10,000) top 3 me nahi aata, lekin total me included rehta hai. Usse `Unknown customer` label dena (hatana nahi) sahi tareeka hai, aur sath me `qryDQ_Customers` me report karna.
+
+### Solution 3
+
+Steps: `qryDelivered` > `Category` ko `Unknown` se filter out karein > **Group By** `Category`, `Month` (Sum `Profit`) > `Month` par **Pivot Column**.
+
+```m
+let
+    Source  = Table.SelectRows(qryDelivered, each [Category] <> "Unknown"),
+    Grouped = Table.Group(Source, {"Category", "Month"}, {{"Profit", each List.Sum([Profit]), type number}}),
+    Pivoted = Table.Pivot(Grouped, {"Jan", "Feb", "Mar"}, "Month", "Profit", List.Sum)
+in
+    Pivoted
+```
+
+| Category | Jan | Feb | Mar | Total |
+| --- | --- | --- | --- | --- |
+| Accessories | 6000 | 7800 | 11600 | 25400 |
+| Electronics | 39000 | 24000 | 16000 | 79000 |
+
+**Insight:** Accessories ka profit **badh raha hai** (6,000 → 7,800 → 11,600), jabki Electronics ka **ghat raha hai** (39,000 → 24,000 → 16,000), halaanki Electronics ka total profit abhi bhi bada hai. Totals Use Case 7 ke category summary (25,400 aur 79,000) se match karte hain.
+
+---
+
+**Agla step:** In queries ko ek workbook me jodkar ek **RetailCo Sales Dashboard** banayein: Pivot + Slicers + Charts + Data Quality sheet, aur har mahine sirf **Refresh All** dabayein.

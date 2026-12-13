@@ -1,0 +1,365 @@
+---
+title: "Level 10.1: VLOOKUP - Vertical Lookup ki Poori Guide"
+description: "VLOOKUP ka syntax, exact vs approximate match, MATCH ke saath dynamic column, errors aur practice exercises."
+level: 10
+lesson: 1
+---
+
+{/* NOTE: Is lesson me <Callout type="tip | warning | note"> component use hua hai. Apne MDX setup me `Callout` ko components map me define/import karein. */}
+
+# Level 10.1: VLOOKUP - Vertical Lookup ki Poori Guide
+
+Is lesson me aap seekhenge ki ek table me **left column me koi value dhundh kar, usi row ki dusri column ki value kaise nikaalte hain**. Yeh Excel ka sabse famous lookup function hai.
+
+**Real-world scenario:** Aapke paas 5,000 orders ki list hai jisme sirf `ProductID` hai. Price, Product Name aur Category ek alag "Product Master" sheet me hai. VLOOKUP se yeh sab details kuch seconds me orders ki list me aa jati hain, bina copy-paste ke.
+
+**Series:** `10.1 VLOOKUP` → 10.2 HLOOKUP → 10.3 XLOOKUP → 10.4 Pivot Table
+
+---
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye:**
+
+- Relative (`A2`) aur Absolute (`$A$2`) reference ka difference (`F4` key se toggle hota hai)
+- Basic functions: `IF`, `IFERROR`
+- Ek sheet se dusri sheet ka reference (`Products!A2`)
+
+**Key terms:**
+
+| Term | Matlab |
+| --- | --- |
+| Lookup value | Woh value jo aap dhundh rahe hain (jaise `P103`) |
+| Table array | Woh range jisme dhundhna hai aur result nikalna hai |
+| Col index number | Table array ki kaun si column se result chahiye (1 = pehli, 2 = doosri...) |
+| Exact match | Bilkul same value mile tabhi result (`FALSE` / `0`) |
+| Approximate match | Agar exact na mile to **sabse nazdeek chhoti** value (`TRUE` / `1`) |
+| Key column | Woh column jisme lookup value dhundhi jati hai (VLOOKUP me hamesha table ki **pehli (leftmost)** column) |
+
+---
+
+## 2. Step-by-Step Guide (How It Works)
+
+### 2.0 Sample Data
+
+**Sheet `Products` (`A1:D6`):**
+
+| ProductID | Name | Category | Price |
+| --- | --- | --- | --- |
+| P101 | Laptop | Electronics | 50000 |
+| P102 | Mouse | Accessories | 500 |
+| P103 | Monitor | Electronics | 12000 |
+| P104 | Keyboard | Accessories | 1500 |
+| P105 | Headset | Accessories | 2500 |
+
+**Sheet `Orders` (`A1:E6`):**
+
+| OrderID | ProductID | Qty | Price | Amount |
+| --- | --- | --- | --- | --- |
+| 1001 | P103 | 3 | | |
+| 1002 | P101 | 2 | | |
+| 1003 | P102 | 10 | | |
+| 1004 | P106 | 1 | | |
+| 1005 | P104 | 5 | | |
+
+### 2.1 Exact Match VLOOKUP (Sabse common use)
+
+Goal: `Orders` me `Price` column bharna (`D2` se).
+
+1. `Orders` sheet me `D2` par click karein.
+2. Type karein: `=VLOOKUP(` (Excel argument tooltip dikhayega).
+3. **Lookup value:** `B2` click karein, phir `,` type karein.
+4. **Table array:** `Products` sheet par jaayein, `A2:D6` select karein. Phir `F4` dabayein taaki `$A$2:$D$6` ban jaye (Mac par agar `F4` kaam na kare to `Fn + F4` try karein, ya `$` manually type karein). `,` type karein.
+5. **Col index number:** Price table ki **4th** column hai, to `4` type karein, `,`.
+6. **Range lookup:** `FALSE` type karein (exact match). `)` lagakar `Enter`.
+
+Final formula:
+
+```excel
+=VLOOKUP(B2,Products!$A$2:$D$6,4,FALSE)
+```
+
+7. `D2` ko neeche drag/double-click karein (fill handle).
+
+**Output:**
+
+| OrderID | ProductID | Qty | Price |
+| --- | --- | --- | --- |
+| 1001 | P103 | 3 | 12000 |
+| 1002 | P101 | 2 | 50000 |
+| 1003 | P102 | 10 | 500 |
+| 1004 | P106 | 1 | #N/A |
+| 1005 | P104 | 5 | 1500 |
+
+`P106` master me nahi hai, isliye `#N/A` aaya. Isko handle karna Section 5 me hai.
+
+### 2.2 Approximate Match (Slabs, Grades, Commission)
+
+Jab value ek **range** me fall hoti hai (jaise marks 60-74 = C), tab approximate match use hota hai.
+
+**Rules:**
+
+1. Lookup table ki pehli column **ascending order** (chhote se bade) me sorted honi chahiye.
+2. Last argument `TRUE` (ya `1`).
+3. Excel woh row return karta hai jahan table ki value lookup value se **barabar ya sabse nazdeek chhoti** ho.
+
+### 2.3 Dynamic Column Index with MATCH
+
+Col index ko hardcode karne se problem hoti hai: agar aap table me column insert kar do to formula galat result dega. `MATCH` se column ka naam dekar index nikaalein:
+
+```excel
+=VLOOKUP($H$1, $A$2:$E$5, MATCH($H$2, $A$1:$E$1, 0), FALSE)
+```
+
+Yahan `MATCH($H$2, $A$1:$E$1, 0)` header row me field ka position batata hai.
+
+### 2.4 Wildcards
+
+Exact match (`FALSE`) me `*` (kuch bhi) aur `?` (ek character) chalte hain:
+
+```excel
+=VLOOKUP("Lap*", Products!$B$2:$D$6, 3, FALSE)
+```
+
+Yeh `Laptop` dhundta hai aur 3rd column (`Price`) return karta hai: **50000**.
+
+---
+
+## 3. Syntax, Formulas, or Feature Breakdown
+
+```excel
+=VLOOKUP(lookup_value, table_array, col_index_num, [range_lookup])
+```
+
+| Argument | Required? | Explanation |
+| --- | --- | --- |
+| `lookup_value` | Required | Dhundhi jane wali value ya cell reference. Table ki pehli column me honi chahiye |
+| `table_array` | Required | Poora lookup table (pehli column = key). Absolute reference (`$`) use karein |
+| `col_index_num` | Required | Result ki column ka number, **table_array ki gintee se** (sheet ke column letter se nahi) |
+| `range_lookup` | Optional (default `TRUE`) | `FALSE` / `0` = exact match. `TRUE` / `1` = approximate match |
+
+<Callout type="warning">
+`range_lookup` skip karne par default **`TRUE` (approximate)** hota hai. Unsorted data me yeh **bina error ke galat answer** de sakta hai. Exact lookup ke liye hamesha `FALSE` likhein.
+</Callout>
+
+**Excel formula ko kaise evaluate karta hai** (`=VLOOKUP("P103", Products!$A$2:$D$6, 4, FALSE)`):
+
+1. `Products!$A$2:$D$6` ki **pehli column** (`A2:A6`) me upar se neeche `P103` dhundta hai.
+2. `P103` 3rd row (`A4`) me mila, yani table ki row 3.
+3. Us row ki **4th column** (`D4`) ki value **12000** return karta hai.
+4. Agar nahi mila to `#N/A`.
+
+---
+
+## 4. Realistic Worked Examples (Sample Data + Expected Output)
+
+### Example 1: Orders me Price aur Amount nikaalna (Error handling ke saath)
+
+`D2`:
+
+```excel
+=IFERROR(VLOOKUP(B2, Products!$A$2:$D$6, 4, FALSE), "Not in master")
+```
+
+`E2` (Amount):
+
+```excel
+=IFERROR(C2*D2, "Check ID")
+```
+
+**Output:**
+
+| OrderID | ProductID | Qty | Price | Amount |
+| --- | --- | --- | --- | --- |
+| 1001 | P103 | 3 | 12000 | 36000 |
+| 1002 | P101 | 2 | 50000 | 100000 |
+| 1003 | P102 | 10 | 500 | 5000 |
+| 1004 | P106 | 1 | Not in master | Check ID |
+| 1005 | P104 | 5 | 1500 | 7500 |
+
+*(`1004` ka `C2*D2` text se multiply hota hai, `#VALUE!` aata hai, jise outer `IFERROR` pakad leta hai.)*
+
+---
+
+### Example 2: Grade aur Commission (Approximate Match)
+
+**Grade table (`F1:G6`, sorted ascending):**
+
+| Marks | Grade |
+| --- | --- |
+| 0 | F |
+| 40 | D |
+| 60 | C |
+| 75 | B |
+| 90 | A |
+
+**Students (`A2:B6`):**
+
+```excel
+=VLOOKUP(B2, $F$2:$G$6, 2, TRUE)
+```
+
+| Student | Marks | Grade |
+| --- | --- | --- |
+| Aman | 82 | B |
+| Bina | 90 | A |
+| Chirag | 39 | F |
+| Dia | 60 | C |
+| Esha | 74 | C |
+
+**Kyun?** `74` ke liye Excel `60` tak ki row (nearest smaller) leta hai, to `C`. `90` exact match hai, to `A`.
+
+**Commission slab:**
+
+| Sales Slab Start | Rate |
+| --- | --- |
+| 0 | 0% |
+| 50000 | 2% |
+| 100000 | 5% |
+| 200000 | 8% |
+
+| Sales | Rate | Commission |
+| --- | --- | --- |
+| 49999 | 0% | 0 |
+| 120000 | 5% | 6000 |
+| 200000 | 8% | 16000 |
+
+Formula: `=B2*VLOOKUP(B2, $F$2:$G$5, 2, TRUE)`.
+
+---
+
+### Example 3: Employee Lookup Card (VLOOKUP + MATCH)
+
+**Employee table (`A1:E5`):**
+
+| EmpID | Name | Dept | Salary | City |
+| --- | --- | --- | --- | --- |
+| E01 | Amit | Sales | 45000 | Delhi |
+| E02 | Neha | HR | 52000 | Pune |
+| E03 | Ravi | IT | 61000 | Mumbai |
+| E04 | Priya | Sales | 48000 | Delhi |
+
+`H1` = `E03`, `H2` = `Salary`:
+
+```excel
+=VLOOKUP($H$1, $A$2:$E$5, MATCH($H$2, $A$1:$E$1, 0), FALSE)
+```
+
+**Output: 61000.** `H2` badal kar `Dept` karein to **IT**, `City` karein to **Mumbai**. `H2` me Data Validation dropdown (header names) laga dein to mini lookup card ban jata hai.
+
+---
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#N/A` | Lookup value table ki pehli column me nahi mili | Spelling/ID check karein; `IFERROR` ya `IFNA` lagayein |
+| `#N/A` jabki value dikh rahi hai | Hidden space, ya number vs text mismatch (`101` vs `"101"`) | `TRIM()`; ya `VALUE()` / `A2&""` se type same karein |
+| `#REF!` | `col_index_num` table ki columns se zyada hai | Index ko table ke column count ke andar rakhein |
+| `#VALUE!` | `col_index_num` 1 se chhota hai, ya lookup value 255 characters se lambi | Index ≥ 1 rakhein |
+| Result galat par error nahi | `range_lookup` chhod diya, to approximate chal gaya | Hamesha `FALSE` likhein (exact ke liye) |
+| Formula neeche copy karne par toot gaya | `table_array` absolute nahi (`A2:D6` → `A3:D7` shift) | `$A$2:$D$6` use karein |
+| Left side ki column return nahi hoti | VLOOKUP sirf lookup column ke **right** me dekh sakta hai | `INDEX/MATCH` ya `XLOOKUP` use karein |
+| Duplicate keys me hamesha pehla match | VLOOKUP top se pehla match leta hai | Duplicate hatayein, ya `XLOOKUP` (`search_mode = -1`) |
+| Column insert karne par galat data | Hardcoded `col_index_num` | `MATCH` se dynamic index banayein, ya Table use karein |
+| Approximate match galat grade de raha hai | Lookup table sorted nahi | Pehli column ascending sort karein |
+
+---
+
+## 6. Pro Tips & Best Practices
+
+- **Lookup table ko Excel Table banayein** (`Ctrl + T`) aur `tblProducts[[ProductID]:[Price]]` jaisa reference dein. Naye products add karne par range khud badhti hai.
+- **Hamesha `FALSE` / `0` likhein** jab tak aap deliberately slab lookup nahi kar rahe.
+- **`IFERROR` ko sambhal kar use karein.** Yeh har error chhupa deta hai. Kabhi-kabhi `IFNA` behtar hai, kyunki yeh sirf `#N/A` pakadta hai.
+- **Data cleaning pehle:** `TRIM`, Text-to-Columns, aur consistent ID format.
+- **Slab values (rates, limits) ko alag table me rakhein**, formula me hardcode na karein.
+- **Sheet names me space ho** to `'Product Master'!$A$2:$D$6` (quotes ke saath).
+- **Modern Excel me** naye kaam ke liye `XLOOKUP` (Lesson 10.3) zyada safe aur flexible hai.
+
+---
+
+## 7. Practice Exercises (With Solutions)
+
+### Exercise 1 (Easy): Student Marks Lookup
+
+| StudentID | Name | Marks |
+| --- | --- | --- |
+| S01 | Rohan | 78 |
+| S02 | Sana | 91 |
+| S03 | Tara | 66 |
+
+`F1` me ID type karne par uske marks dikhane hain. `S02` ke liye kya aayega? `S09` ke liye "Not found" kaise dikhayenge?
+
+### Exercise 2 (Medium): Quantity Discount Slab
+
+| Min Qty | Discount |
+| --- | --- |
+| 1 | 0% |
+| 10 | 5% |
+| 50 | 10% |
+| 100 | 15% |
+
+Unit price **200** hai. Qty `12`, `50`, `99`, `100`, `5` ke liye **final amount** nikaaliye.
+
+### Exercise 3 (Challenge): Two-Condition Price List
+
+| Key | Region | Product | Price |
+| --- | --- | --- | --- |
+| | North | Laptop | 50000 |
+| | South | Laptop | 51000 |
+| | North | Mouse | 500 |
+| | South | Mouse | 520 |
+
+VLOOKUP me ek hi key hoti hai. Region **aur** Product dono se price nikaaliye (`North`, `Mouse`).
+
+---
+
+## Solutions
+
+### Solution 1
+
+Table `A1:C4`, ID `F1` me:
+
+```excel
+=IFERROR(VLOOKUP($F$1, $A$2:$C$4, 3, FALSE), "Not found")
+```
+
+`S02` → **91**. `S09` → **Not found**.
+
+### Solution 2
+
+Discount nikaalne ka formula (qty `B2`, slab table `E2:F5`):
+
+```excel
+=VLOOKUP(B2, $E$2:$F$5, 2, TRUE)
+```
+
+Amount: `=B2*200*(1-C2)`
+
+| Qty | Discount | Amount |
+| --- | --- | --- |
+| 12 | 5% | 2280 |
+| 50 | 10% | 9000 |
+| 99 | 10% | 17820 |
+| 100 | 15% | 17000 |
+| 5 | 0% | 1000 |
+
+### Solution 3
+
+**Helper key column** `A2` me (aur neeche copy):
+
+```excel
+=B2&"-"&C2
+```
+
+Keys: `North-Laptop`, `South-Laptop`, `North-Mouse`, `South-Mouse`. Ab key pehli (leftmost) column hai:
+
+```excel
+=VLOOKUP("North"&"-"&"Mouse", $A$2:$D$5, 4, FALSE)
+```
+
+Result: **500**. (XLOOKUP me yeh helper column ki zaroorat nahi, Lesson 10.3 dekhein.)
+
+---
+
+**Agla lesson:** `10.2 HLOOKUP`, jahan data **horizontal** (left-to-right) hota hai.

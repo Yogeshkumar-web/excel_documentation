@@ -1,0 +1,478 @@
+# Level 4: Conditional Aggregate Functions (Bahut Zaroori)
+
+Ab tak humne seekha ki Excel **decide** kaise karta hai (`IF`, `AND`, `OR`). Ab seekhte hain ki Excel **filter karke calculate** kaise karta hai. Real-world reporting mein aapko poore column ka total nahi — **sirf kuch specific rows ka total** chahiye hota hai. "Sirf Mumbai ki sales ka total do" ya "Sirf Gold customers ka average" — ye sab **Conditional Aggregate Functions** se hota hai.
+
+Ye functions **MIS reporting, dashboards, aur data analysis** mein sabse zyada use hote hain. Isko master kar liya to aapki Excel speed double ho jayegi.
+
+<Callout type="note">
+**Naam ka secret:** Har function ka naam kaam batata hai —
+- `SUMIF` = **SUM** kar, **IF** condition sahi ho to
+- `COUNTIFS` = **COUNT** kar, jab **saari conditions** sahi hon
+- `AVERAGEIFS` = **AVERAGE** nikal, jab **saari conditions** sahi hon
+</Callout>
+
+---
+
+## Sample Data — Is Lesson Ki Practice Table
+
+Poore lesson mein hum ye sales data use karenge:
+
+| A | B | C | D | E |
+|---|---|---|---|---|
+| **City** | **Product** | **Salesperson** | **Sales** | **Target** |
+| Mumbai | Laptop | Ravi | 1,20,000 | 1,00,000 |
+| Delhi | Mobile | Priya | 80,000 | 90,000 |
+| Mumbai | Mobile | Amit | 95,000 | 90,000 |
+| Chennai | Laptop | Ravi | 1,50,000 | 1,20,000 |
+| Delhi | Laptop | Priya | 1,10,000 | 1,00,000 |
+| Mumbai | Tablet | Amit | 60,000 | 75,000 |
+| Chennai | Mobile | Ravi | 90,000 | 95,000 |
+
+*(Data rows 2 se 8 tak hain — yaani `A2:A8`, `B2:B8`, ...)*
+
+---
+
+## 1. SUMIF — Ek Condition Ke Saath Total
+
+### Kya hai?
+Normal `SUM` poore range ko jod deta hai. `SUMIF` sirf **wohi rows jodta hai jahan condition TRUE ho**.
+
+### Syntax
+
+```excel
+=SUMIF(range, criteria, [sum_range])
+```
+
+- `range` — jahan **condition check** karni hai (jaise City column)
+- `criteria` — kya check karna hai (`"Mumbai"`)
+- `sum_range` — kya **jodna** hai (jaise Sales column)
+
+### Example 1: Sirf Mumbai Ki Sales
+
+```excel
+=SUMIF(A2:A8, "Mumbai", D2:D8)
+```
+
+Excel kya karega:
+1. `A2:A8` mein "Mumbai" dhundhega → Rows 2, 3, 6 milengi
+2. Un rows ka `D2:D8` (Sales) jodega → 1,20,000 + 95,000 + 60,000 = **2,75,000** ✅
+
+### Example 2: Condition Aur Total Same Column Mein
+
+Agar condition bhi aur total bhi Sales column pe hai:
+
+```excel
+=SUMIF(D2:D8, ">100000")
+```
+
+Yahan `sum_range` nahi diya — Excel khud `D2:D8` ko jodega sirf wahan jahan sales > 1,00,000 hai. (Ravi 1.2L + Ravi 1.5L + Priya 1.1L = **3,80,000**)
+
+### Common Mistakes
+
+- **Ranges ka size match nahi karta** — `A2:A8` (7 rows) aur `D2:D100` (99 rows) likh diya → ghalat result ya unexpected behavior. Hamesha **dono ranges same size** rakhein.
+- **Text criteria mein quotes na dena** — `"Mumbai"` ✅ | `Mumbai` ❌ (Excel usay defined name samajh lega)
+- **Date/number criteria mein quotes ke saath operators** — `">100000"` ✅ (poora string quotes mein)
+
+---
+
+## 2. SUMIFS — Multiple Conditions Ke Saath Total (Modern)
+
+### Kya hai?
+`SUMIF` sirf **ek** condition handle karta hai. `SUMIFS` **jitni marzi conditions** ek saath laga sakta hai — aur iska syntax bhi zyada logical hai.
+
+### Syntax — Dhyan Se Padho, Order Ulta Hai!
+
+```excel
+=SUMIFS(sum_range, criteria_range1, criteria1, [criteria_range2, criteria2], ...)
+```
+
+⚠️ **Farq yaad rakho:**
+- `SUMIF` mein: **pehle condition range, phir condition, phir sum range**
+- `SUMIFS` mein: **pehle sum range, phir condition ranges**
+
+### Example: Mumbai + Laptop Ki Sales
+
+```excel
+=SUMIFS(D2:D8, A2:A8, "Mumbai", B2:B8, "Laptop")
+```
+
+Sirf Row 2 match karti hai (Mumbai + Laptop) → **1,20,000** ✅
+
+### Example: Mumbai + Laptop + Sales Zyada
+
+```excel
+=SUMIFS(D2:D8, A2:A8, "Mumbai", B2:B8, "Laptop", D2:D8, ">100000")
+```
+
+Teen conditions! Sirf Mumbai, sirf Laptop, aur sales 1 lakh se upar — Row 2 hi qualify karti hai → **1,20,000**
+
+### Example: Real-world — Region-wise, Product-wise Monthly Report
+
+```excel
+=SUMIFS($D$2:$D$500, $A$2:$A$500, $G2, $B$2:$B$500, H$1)
+```
+
+Yahan `$G2` mein region aur `H$1` mein product header hai — report matrix mein drag karne se sab cells auto-update ho jayenge. Ye MIS reporting ka standard pattern hai!
+
+<Callout type="tip">
+**Tip — SUMIF ya SUMIFS?** Hamesha `SUMIFS` yaad karne ki aadat daal lo — chahe ek hi condition ho. Syntax consistent rehta hai, aur baad mein condition add karni ho to formula todna nahi padta. (Same baat COUNTIFS aur AVERAGEIFS ke liye bhi.)
+</Callout>
+
+---
+
+## 3. COUNTIF — Ek Condition Ke Saath Count
+
+### Kya hai?
+`COUNT` sirf numbers ginta hai. `COUNTIF` ginta hai ki **kitni cells condition satisfy karti hain**.
+
+### Syntax
+
+```excel
+=COUNTIF(range, criteria)
+```
+
+### Example 1: Kitni Sales 1 Lakh Se Zyada?
+
+```excel
+=COUNTIF(D2:D8, ">100000")
+```
+
+Rows 2 (1.2L), 4 (1.5L), 5 (1.1L) → **3**
+
+### Example 2: Mumbai Mein Kitni Entries?
+
+```excel
+=COUNTIF(A2:A8, "Mumbai")
+```
+
+Rows 2, 3, 6 → **3**
+
+### Example 3: Kitne Sales Target Miss Hue?
+
+```excel
+=COUNTIF(D2:D8, "<"&E2)  
+```
+
+*(Har row ke liye — ya better: helper column mein `=IF(D2<E2,1,0)` aur phir `SUM`)*
+
+Cleaner tareeqa — sabse pehle `F2` mein flag banana:
+
+```excel
+=IF(D2<E2, "Missed", "Achieved")
+```
+
+Phir: `=COUNTIF(F2:F8, "Missed")` → **3** (Priya Delhi, Amit Mumbai, Ravi Chennai ne target miss kiya)
+
+### COUNT vs COUNTIF vs COUNTIFS — Farq
+
+| Function | Kya ginta hai |
+|---|---|
+| `COUNT` | Sirf numbers (koi condition nahi) |
+| `COUNTA` | Non-empty cells (text + numbers, koi condition nahi) |
+| `COUNTIF` | Numbers/text — **ek** condition ke saath |
+| `COUNTIFS` | Numbers/text — **multiple** conditions ke saath |
+
+---
+
+## 4. COUNTIFS — Multiple Conditions Ke Saath Count
+
+### Syntax
+
+```excel
+=COUNTIFS(criteria_range1, criteria1, [criteria_range2, criteria2], ...)
+```
+
+### Example 1: Mumbai Mein Kitne Laptops Bike?
+
+```excel
+=COUNTIFS(A2:A8, "Mumbai", B2:B8, "Laptop")
+```
+
+**1** (sirf Row 2)
+
+### Example 2: Kitni Rows Mein Target Achieve Hua Aur Sales > 1 Lakh?
+
+```excel
+=COUNTIFS(E2:E8, "<"&D2:D8, D2:D8, ">100000")
+```
+
+Hmm — yahan problem hai! `COUNTIFS` mein **dusri range ko pehli range se compare nahi kar sakte** (cell-to-cell comparison allowed nahi). Iske liye helper column banayein (`=IF(D2>=E2,1,0)`) aur phir:
+
+```excel
+=COUNTIFS(F2:F8, 1, D2:D8, ">100000")
+```
+
+### Example 3: Attendance Report (Bahut Common Use)
+
+| A | B | C |
+|---|---|---|
+| Name | Department | Status |
+| Ravi | Sales | Present |
+| Priya | HR | Absent |
+| Amit | Sales | Present |
+
+```excel
+=COUNTIFS(B2:B4, "Sales", C2:C4, "Present")
+```
+
+Sales department mein present kitne → **2**
+
+<Callout type="warning">
+**Warning — COUNTIFS ka common confusion:** COUNTIFS **kisi column ke values ko doosre column se row-by-row compare nahi karta**. Agar aapko "kitne rows mein Sales > Target" chahiye, to pehle helper column banayein, phir COUNTIFS lagayein.
+</Callout>
+
+---
+
+## 5. AVERAGEIF / AVERAGEIFS — Condition ke Saath Average
+
+### Kya hai?
+Same logic, bas average nikalta hai. Zyada tar reports mein **"average ticket size"**, **"average sales per city"** jaise calculations ke liye use hota hai.
+
+### Syntax
+
+```excel
+=AVERAGEIF(criteria_range, criteria, [average_range])
+=AVERAGEIFS(average_range, criteria_range1, criteria1, ...)
+```
+
+### Example 1: Mumbai Ki Average Sales
+
+```excel
+=AVERAGEIF(A2:A8, "Mumbai", D2:D8)
+```
+
+2,75,000 ÷ 3 = **91,666.67**
+
+### Example 2: Laptop Ki Average Sales (Sabhi Cities)
+
+```excel
+=AVERAGEIF(B2:B8, "Laptop", D2:D8)
+```
+
+(1,20,000 + 1,50,000 + 1,10,000) ÷ 3 = **1,26,666.67**
+
+### Example 3: AVERAGEIFS — Mumbai + Laptop Ki Average
+
+```excel
+=AVERAGEIFS(D2:D8, A2:A8, "Mumbai", B2:B8, "Laptop")
+```
+
+Sirf Row 2 → **1,20,000** (ek hi row hai, average = wahi value)
+
+<Callout type="note">
+**Note — #DIV/0! Error:** Agar koi bhi row condition match nahi karti, to `AVERAGEIF(S)` `#DIV/0!` error dega (zero se divide nahi ho sakta). Report mein isay handle karein:
+
+```excel
+=IFERROR(AVERAGEIFS(D2:D8, A2:A8, "Kolkata", B2:B8, "Laptop"), "No Data")
+```
+</Callout>
+
+---
+
+## 6. MAXIFS / MINIFS — Maximum aur Minimum
+
+### Kya hai?
+`MAX`/`MIN` poore range se highest/lowest nikalte hain. `MAXIFS`/`MINIFS` **conditions ke saath** highest/lowest nikalte hain.
+
+### Syntax
+
+```excel
+=MAXIFS(max_range, criteria_range1, criteria1, ...)
+=MINIFS(min_range, criteria_range1, criteria1, ...)
+```
+
+### Example 1: Mumbai Ki Highest Sales
+
+```excel
+=MAXIFS(D2:D8, A2:A8, "Mumbai")
+```
+
+Mumbai rows: 1,20,000 | 95,000 | 60,000 → **1,20,000** ✅
+
+### Example 2: Ravi Ki Lowest Sales (Jo Target Achieve Kar Sake)
+
+```excel
+=MINIFS(D2:D8, C2:C8, "Ravi", D2:D8, ">="&E2:E2)
+```
+
+*(Cell-to-cell comparison allowed nahi — helper column use karein, phir:)*
+
+```excel
+=MINIFS(D2:D8, C2:C8, "Ravi", F2:F8, "Achieved")
+```
+
+(F = helper flag column) Ravi ke achieved sales: 1,20,000 aur 1,50,000 → **1,20,000** ✅
+
+### Example 3: Har City Ki Highest Sales (Reporting Pattern)
+
+Report sheet mein city names `H2:H4` mein hain:
+
+```excel
+=MAXIFS($D$2:$D$500, $A$2:$A$500, H2)
+```
+
+Drag karo — har city ka max aa jayega. Ye pattern dashboards mein bahut use hota hai.
+
+<Callout type="warning">
+**Version Check:** `MAXIFS`/`MINIFS` sirf **Excel 2019 / Microsoft 365** mein hain. Purane versions mein ye **Array Formula** chahiye hota tha:
+
+```excel
+{=MAX(IF(A2:A8="Mumbai", D2:D8))}
+```
+
+(Ctrl+Shift+Enter se enter karna hota tha curly brackets ke saath)
+</Callout>
+
+---
+
+## 7. Wildcards — Condition Mein Pattern Matching
+
+### Kya hai?
+Wildcards condition ko **flexible** banate hain — exact text ki jagay **pattern** match kar sakte hain.
+
+| Wildcard | Matlab | Example |
+|---|---|---|
+| `*` (asterisk) | **Kuch bhi** — zero ya kitne bhi characters | `"Lap*"` → Laptop, Laptops, Lapdesk... |
+| `?` (question mark) | **Exactly ek character** | `"Rav?"` → Ravi, Ravy, Rave... |
+| `~` (tilde) | Wildcard ko **normal text** banata hai | `"~*"` → literally `*` dhundhega |
+
+### Example 1: `*` — Kisi Bhi Product Jo "Lap" Se Shuru Ho
+
+```excel
+=SUMIF(B2:B8, "Lap*", D2:D8)
+```
+
+"Laptop" match hoga. Agar "Laptops" bhi hota, woh bhi match hota.
+
+### Example 2: `*` — Kisi Bhi City Jo "ai" Pe End Ho
+
+```excel
+=COUNTIF(A2:A8, "*ai")
+```
+
+Mumbai ✅, Chennai ✅ → **3** (Mumbai 2 baar + Chennai 1 baar)
+
+### Example 3: `?` — 5 Letter Ka Naam Jiska 4th Letter "a" Ho
+
+```excel
+=COUNTIF(C2:C8, "???a?")
+```
+
+Hmm, data mein check karein: Ravi (R-a-v-i), Priya, Amit, Ravi — `???a?` → 4th position "a": **Priya** hi match karti hai → **1**
+
+### Example 4: `~` — Literal Asterisk Dhundhna
+
+Agar data mein text hai `SKU*100`, `SKU*200`:
+
+```excel
+=COUNTIF(G2:G10, "~*")
+```
+
+Ye literally `*` wali cells ginta hai — wildcard ki tarah use nahi karta.
+
+### Real-world Use: Product Code Matching
+
+```
+Prod-*    → Sabhi product codes
+INV-????  → INV- ke baad exactly 4 digits (INV-2024)
+*2026     → Koi bhi value jo 2026 pe end ho
+```
+
+<Callout type="tip">
+**Tip:** Wildcards `SUMIF`, `COUNTIF`, `AVERAGEIF`, `SUMIFS`, `COUNTIFS`... — **saari conditional functions** mein kaam karte hain. Aur `VLOOKUP`/`MATCH` jaise lookup functions mein bhi! (Next levels mein dekhenge.)
+</Callout>
+
+---
+
+## Sab Functions — Quick Reference Table
+
+| Function | Kaam | Example |
+|---|---|---|
+| `SUMIF` | Ek condition ke saath total | `=SUMIF(A2:A8,"Mumbai",D2:D8)` |
+| `SUMIFS` | Multiple conditions ke saath total | `=SUMIFS(D2:D8,A2:A8,"Mumbai",B2:B8,"Laptop")` |
+| `COUNTIF` | Ek condition ke saath count | `=COUNTIF(D2:D8,">100000")` |
+| `COUNTIFS` | Multiple conditions ke saath count | `=COUNTIFS(A2:A8,"Mumbai",B2:B8,"Laptop")` |
+| `AVERAGEIF` | Ek condition ke saath average | `=AVERAGEIF(A2:A8,"Mumbai",D2:D8)` |
+| `AVERAGEIFS` | Multiple conditions ke saath average | `=AVERAGEIFS(D2:D8,A2:A8,"Mumbai")` |
+| `MAXIFS` | Conditions ke saath maximum | `=MAXIFS(D2:D8,A2:A8,"Mumbai")` |
+| `MINIFS` | Conditions ke saath minimum | `=MINIFS(D2:D8,A2:A8,"Mumbai")` |
+
+### Syntax Order Yaad Rakhne Ki Trick
+
+```
+SUMIF:   [condition range] → [condition] → [sum range]     (pehle condition!)
+SUMIFS:  [sum range] → [condition range] → [condition]    (pehle total wala range!)
+```
+
+**Mnemonic:** "IF" wale mein **IF pehle** aata hai, "IFS" wale mein **kaam pehle**, conditions baad mein.
+
+---
+
+## Practice Exercises
+
+Sample data use karke:
+
+1. **SUMIF:** Delhi ki total sales nikalo.
+2. **SUMIFS:** Chennai mein kitne "Mobile" bike? Total amount?
+3. **COUNTIF:** Kitne sales 1,00,000 ya usse zyada hain?
+4. **COUNTIFS:** Mumbai mein kitne alag salespeople ne target achieve kiya? (Hint: helper column)
+5. **AVERAGEIF:** Ravi ki average sales kitni hai?
+6. **AVERAGEIFS:** Laptop ki average sales — sirf un cities mein jahan total sales > 3,00,000. (Tricky — pehle city-wise total nikalo, phir socho)
+7. **MAXIFS:** Amit ki highest sales kitni hai?
+8. **Wildcards:** Kitne products "Lap" se shuru hote hain? Aur "Mob" se?
+
+<details>
+<summary><strong>Answers (click to check)</strong></summary>
+
+1. `=SUMIF(A2:A8, "Delhi", D2:D8)` → 1,90,000 (80k + 1.1L)
+2. `=COUNTIFS(A2:A8, "Chennai", B2:B8, "Mobile")` → 1; `=SUMIFS(D2:D8, A2:A8, "Chennai", B2:B8, "Mobile")` → 90,000
+3. `=COUNTIF(D2:D8, ">=100000")` → 3
+4. Helper column F: `=IF(D2>=E2,"Achieved","Missed")` → phir `=COUNTIFS(A2:A8,"Mumbai",F2:F8,"Achieved")` → 1 (Ravi, Row 2)
+5. `=AVERAGEIF(C2:C8, "Ravi", D2:D8)` → 1,20,000 (1.2L + 1.5L + 90k ÷ 3)
+6. Pehle helper column G: city-wise total `=SUMIF($A$2:$A$8, A2, $D$2:$D$8)` → phir `=AVERAGEIFS(D2:D8, B2:B8, "Laptop", G2:G8, ">300000")` → sirf Mumbai qualify → 1,20,000
+7. `=MAXIFS(D2:D8, C2:C8, "Amit")` → 95,000
+8. `=COUNTIF(B2:B8, "Lap*")` → 3; `=COUNTIF(B2:B8, "Mob*")` → 2
+
+</details>
+
+---
+
+## Real-world Applications (Kahan Kaam Aayega)
+
+| Job Role | Example |
+|---|---|
+| **Sales Manager** | Region-wise total sales, rep-wise average ticket size |
+| **HR** | Department-wise headcount, attendance percentage |
+| **Finance** | Category-wise expenses, overdue invoice count |
+| **E-commerce** | Category-wise order count, average order value |
+| **Inventory** | Product-wise stock count, reorder alerts |
+
+---
+
+## Common Mistakes Checklist
+
+- [ ] Ranges ka size match nahi kiya (`A2:A8` vs `D2:D500`)
+- [ ] `SUMIFS` mein order ulta kar diya (sum range baad mein rakh diya)
+- [ ] Text criteria mein quotes bhool gaye
+- [ ] Number criteria mein operator quotes ke bahar likh diya (`">"&100000` vs `>100000`)
+- [ ] COUNTIFS mein cell-to-cell comparison ki koshish ki (allowed nahi — helper column banayein)
+- [ ] AVERAGEIFS mein koi row match nahi hui → `#DIV/0!` (IFERROR se handle karein)
+- [ ] Wildcard `~` use karne ki zaroorat thi par nahi kiya (`*` ko literal samajh liya)
+
+---
+
+## Cheat Sheet — Wildcards
+
+| Pattern | Match Karega |
+|---|---|
+| `*` | Kuch bhi (zero ya jitne marzi characters) |
+| `?` | Exactly ek character |
+| `~*` | Literal `*` character |
+| `~?` | Literal `?` character |
+| `Apple*` | Apple, Apples, Apple Juice... |
+| `*Apple` | Red Apple, Green Apple... |
+| `A?e` | Aye, Ace, Are... |
+
+---
+
+**Next Step:** Ab aapke paas **filter + calculate** ki poori power hai! Level 5 mein hum **Lookup Functions** (VLOOKUP, XLOOKUP, INDEX-MATCH) seekhenge — jahan se aap do alag tables ko jodna seekhoge. Practice karte rahein! 🚀

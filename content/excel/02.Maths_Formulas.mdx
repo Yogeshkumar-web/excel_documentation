@@ -1,0 +1,639 @@
+## 0. Function Kya Hota Hai?
+
+Function ek **pre-built formula** hai jo specific kaam karta hai. Har function ka ek naam hota hai aur uske andar **arguments** (inputs) aate hain, jo brackets `()` ke andar comma `,` se separated hote hain.
+
+```
+=FUNCTION_NAME(argument1, argument2, ...)
+```
+
+Example:
+
+```
+=SUM(A1:A10)
+   ↑      ↑
+ Naam   Range (argument)
+```
+
+<Callout type="note">
+**Arguments ke types:** Numbers (`5`), cell references (`A1`), ranges (`A1:A10`), text (`"Hello"`), ya doosre functions. Functions ko **nest** bhi kar sakte ho — ek function ke andar doosra.
+</Callout>
+
+### Formula Me Help Kaise Lein
+
+- Formula shuru karte hi Excel **tooltip** dikhata hai — syntax yaad rakhne ki zaroorat nahi
+- Function ka naam likhte waqt `Ctrl + Shift + A` → arguments auto-insert ho jate hain
+- **Formulas → Insert Function** (`Shift + F3`) → function wizard khulta hai
+- `F2` dabao → existing formula edit mode
+
+---
+
+## 1. SUM — Jodna
+
+Sabse zyada use hone wala function. Range ke saare numbers ka total deta hai.
+
+**Syntax:**
+```
+=SUM(number1, [number2], ...)
+```
+
+| Formula | Result |
+|---|---|
+| `=SUM(10, 20, 30)` | `60` |
+| `=SUM(A1:A10)` | A1 se A10 tak sab numbers ka total |
+| `=SUM(A1:A10, C1:C10)` | Dono ranges ka total |
+| `=SUM(A1, A5, A9)` | Sirf 3 specific cells ka total |
+
+**Example — Monthly Expenses:**
+
+```
+       A            B
+1    Category    Amount
+2    Rent         15000
+3    Food          5000
+4    Travel        2000
+5    Utilities     3000
+6    TOTAL        =SUM(B2:B5)     → 25000
+```
+
+<Callout type="warning">
+SUM **sirf numbers** jodta hai. Agar range me text ya `TRUE/FALSE` aa jaye to SUM unhe ignore karta hai — lekin agar number **text format** me hai (left-aligned, green triangle), to wo bhi ignore hoga. Data clean rakhna Level 2 ka golden rule hai.
+</Callout>
+
+### AutoSum — Fastest Way
+
+- `Alt + =` dabao → Excel apne aap range guess karke SUM formula bana deta hai
+- Ya **Home → AutoSum (Σ)** button
+
+---
+
+## 2. AVERAGE — Average Nikalna
+
+Sabse common galti: average nikalne ke liye `=SUM(range)/COUNT(range)` likhte hain — zaroorat nahi, AVERAGE khud karta hai.
+
+**Syntax:**
+```
+=AVERAGE(number1, [number2], ...)
+```
+
+```
+=AVERAGE(B2:B5)      → Expenses ka average: 25000/4 = 6250
+```
+
+<Callout type="warning">
+AVERAGE **blank cells ignore** karta hai, lekin **zero ko include** karta hai. Example: `10, 20, 0` ka average `10` hoga, na ki `15`. Agar 0 genuinely "no data" hai to AVERAGE misleading ho sakta hai.
+</Callout>
+
+---
+
+## 3. MIN aur MAX — Sabse Chhota / Sabse Bada
+
+| Function | Kaam | Example |
+|---|---|---|
+| `MIN` | Range ka sabse chhota number | `=MIN(B2:B5)` → `2000` |
+| `MAX` | Range ka sabse bada number | `=MAX(B2:B5)` → `15000` |
+| `MINA` / `MAXA` | Text aur TRUE/FALSE ko bhi count karta hai (rarely used) | — |
+
+**Example — Temperature record:**
+
+```
+=MAX(C2:C31)      → Is mahine ki highest temperature
+=MIN(C2:C31)      → Is mahine ki lowest temperature
+=MAX(C2:C31)-MIN(C2:C31)   → Temperature range (spread)
+```
+
+---
+
+## 4. COUNT Family — Ginna Seekho
+
+Excel me "count" ke 4 alag functions hain — sabka kaam alag hai. Ye interview me bhi puchha jata hai:
+
+| Function | Kya count karta hai | Kya ignore karta hai |
+|---|---|---|
+| `COUNT` | **Sirf numbers** | Text, blanks, TRUE/FALSE |
+| `COUNTA` | **Non-empty cells** (kuch bhi ho) | Sirf khali cells |
+| `COUNTBLANK` | **Khali cells** | Non-empty cells |
+| `COUNTIF` | Condition match karne wale cells (Level 3) | — |
+
+**Example — Student data:**
+
+```
+       A           B         C
+1    Name      City      Marks
+2    Amit      Delhi      85
+3    Riya                 92        ← City blank
+4    Rohan     Mumbai             ← Marks blank (text me "Absent"?)
+5    Sana      Pune       78
+6    Vikram    Delhi      Absent   ← text
+
+=COUNT(C2:C6)        → 3   (sirf 85, 92, 78 — "Absent" text hai)
+=COUNTA(A2:A6)       → 5   (sab names)
+=COUNTBLANK(C2:C6)   → 1   (Rohan ki marks blank)
+```
+
+<Callout type="tip">
+**Rule of thumb:** "Kitne entries hain?" → `COUNTA`. "Kitne numbers hain?" → `COUNT`. Yahi difference memory me rakh lo.
+</Callout>
+
+---
+
+## 5. PRODUCT — Guna Karna
+
+Numbers ko ek saath multiply karna. `=A1*B1*C1` ki jagah cleaner tareeka.
+
+**Syntax:**
+```
+=PRODUCT(number1, [number2], ...)
+```
+
+```
+       A         B         C
+1    Length   Breadth   Area
+2      12        8      =PRODUCT(A2:B2)    → 96
+
+=PRODUCT(A2:C2, 2)     → 96 * 2 = 192
+```
+
+Zyada useful jab kai cells multiply karne ho: `=PRODUCT(A1:A10)` — 10 cells ka product ek formula me.
+
+---
+
+## 6. ROUND Family — Decimal Control Karna
+
+Raw calculations aksar decimals dete hain (`3.14159`, `99.999`). Presentable banana ROUND family ka kaam hai.
+
+### 6.1 ROUND — Normal Rounding
+
+**Syntax:** `=ROUND(number, num_digits)`
+
+| Formula | Logic | Result |
+|---|---|---|
+| `=ROUND(3.14159, 2)` | 2 decimal places | `3.14` |
+| `=ROUND(3.14159, 0)` | No decimals | `3` |
+| `=ROUND(1234.5, -1)` | Nearest 10 | `1230` |
+| `=ROUND(1234.5, -2)` | Nearest 100 | `1200` |
+| `=ROUND(2.5, 0)` | Standard: 0.5 upar | `3` |
+| `=ROUND(-2.5, 0)` | Negative me bhi away from zero | `-3` |
+
+### 6.2 ROUNDUP — Hamesha Upar
+
+```
+=ROUNDUP(3.14159, 2)     → 3.15   (chota hissa bhi upar)
+=ROUNDUP(3.00001, 0)     → 4
+```
+
+### 6.3 ROUNDDOWN — Hamesha Neeche (Truncate ke jaisa)
+
+```
+=ROUNDDOWN(3.99999, 2)   → 3.99
+=ROUNDDOWN(-3.99999, 0)  → -3
+```
+
+**Negative digits ka magic** — paise bachane ke liye pricing me kaam aata hai:
+
+```
+=ROUND(4999, -2)         → 5000   (nearest hundred)
+```
+
+<Callout type="warning">
+**Formatting vs Rounding:** `Ctrl+1` se 2 decimals dikhana sirf *dikhne* me hai — andar pura `3.14159` hi rehta hai. Agar aapko **actual** rounded value chahiye (jaise invoice me), to ROUND function use karo. Calculation me difference aa sakta hai.
+</Callout>
+
+---
+
+## 7. INT aur TRUNC — Decimal Hatao
+
+Dono decimals hata dete hain, lekin ek difference hai:
+
+| Function | Positive | Negative | Kya karta hai |
+|---|---|---|---|
+| `INT` | `INT(3.7)` → `3` | `INT(-3.7)` → **`-4`** | Neeche ki integer (floor) |
+| `TRUNC` | `TRUNC(3.7)` → `3` | `TRUNC(-3.7)` → **`-3`** | Decimal kaat do (direction matter nahi) |
+
+```
+=TRUNC(123.456, 2)    → 123.45    (2 digits tak truncate)
+=TRUNC(123.456, -1)   → 120
+```
+
+<Callout type="note">
+**Kab kya use karein?** Age calculate karna: `INT((TODAY()-BirthDate)/365)`. Negative numbers ke saath INT surprises de sakta hai — INT floor karta hai, TRUNC kaat-ta hai.
+</Callout>
+
+---
+
+## 8. MOD aur QUOTIENT — Division Ke Do Hissede
+
+Division ka result 2 tareekon se dekh sakte ho:
+
+| Function | Kaam | Example: `=MOD(10, 3)` / `=QUOTIENT(10, 3)` |
+|---|---|---|
+| `MOD` | **Remainder** (bacha hua) | `1` (10 = 3×3 + **1**) |
+| `QUOTIENT` | **Quotient** (pura kitni baar gaya) | `3` |
+
+**Real use-cases — MOD:**
+
+```
+=MOD(A1, 2) = 0          → Even number check karo
+=MOD(A1, 2) = 1          → Odd number check
+=MOD(ROW(), 2) = 0       → Alternate rows ko highlight (conditional formatting)
+=MOD(A1, 7)              → Hafte ka din (0=Saturday, 1=Sunday ...)
+```
+
+**Real use-case — QUOTIENT:** Boxes me items pack karna.
+
+```
+=QUOTIENT(100, 12)       → 8 full boxes (96 items)
+=MOD(100, 12)            → 4 items bache
+```
+
+---
+
+## 9. ABS — Absolute Value
+
+Negative ko positive karta hai (number line par zero se distance).
+
+```
+=ABS(-15)        → 15
+=ABS(15)         → 15
+=ABS(3-10)       → 7      (difference hamesha positive)
+```
+
+**Real use-case — Variance/Error nikalna:**
+
+```
+=ABS(Actual - Target)         → Kitna miss hua, direction matter nahi
+```
+
+---
+
+## 10. POWER aur SQRT
+
+```
+=POWER(5, 3)     → 125    (5×5×5)   — same as =5^3
+=SQRT(144)       → 12
+=SQRT(-4)        → #NUM!  (negative ka root possible nahi)
+```
+
+**Power ka real use — Compound interest (simple version):**
+
+```
+=P(1 + r)^n   →  Excel me:  =A1*POWER(1+B1, C1)
+```
+
+---
+
+## 11. CEILING, FLOOR, MROUND — Multiple Par Round
+
+Kabhi-kabhi number ko specific multiple par le jaana hota hai — jaise stock 12 ke pack me, ya time 15-minute slots me.
+
+| Function | Kya karta hai | Example |
+|---|---|---|
+| `CEILING(number, significance)` | Upar ki taraf nearest multiple | `=CEILING(47, 10)` → `50` |
+| `FLOOR(number, significance)` | Neeche ki taraf nearest multiple | `=FLOOR(47, 10)` → `40` |
+| `MROUND(number, multiple)` | Nearest multiple (round rules) | `=MROUND(47, 10)` → `50` (47→50, 44→40) |
+
+**Real examples:**
+
+```
+Time slots (15 min ke multiples):
+=MROUND(B2, "0:15")         → 9:47 AM ko 9:45 AM
+
+Pack size 12:
+=CEILING(A2, 12)            → Order 47 → 48 items order karo
+
+Currency rounding (5 paise):
+=MROUND(99.97, 0.05)        → 99.95
+```
+
+<Callout type="warning">
+**Significance ka sign matter karta hai.** Negative number ke saath positive significance = `#NUM!` error. Sign match rakhna.
+</Callout>
+
+---
+
+## 12. LARGE aur SMALL — N-th Bada / Chhota
+
+MIN/MAX sirf extreme dete hain. LARGE aur SMALL dete hain **rank-wise** value — 2nd highest, 3rd lowest, etc.
+
+**Syntax:**
+```
+=LARGE(array, k)      → k-th largest
+=SMALL(array, k)      → k-th smallest
+```
+
+**Example — Top 3 performers:**
+
+```
+       A          B
+1    Name      Sales
+2    Amit      45000
+3    Riya      62000
+4    Rohan     38000
+5    Sana      71000
+
+=MAX(B2:B5)             → 71000   (sirf 1st)
+=LARGE(B2:B5, 1)        → 71000   (1st highest)
+=LARGE(B2:B5, 2)        → 62000   (2nd highest)
+=LARGE(B2:B5, 3)        → 45000   (3rd highest)
+=SMALL(B2:B5, 1)        → 38000   (lowest)
+```
+
+**Top 5 sum karna:**
+
+```
+=SUM(LARGE(B2:B50, {1,2,3,4,5}))     → array constant — direct top-5 ka total
+```
+
+---
+
+## 13. RANK, RANK.EQ, RANK.AVG — Ranking
+
+Kisi value ki position batata hai list me.
+
+**Syntax:**
+```
+=RANK.EQ(number, ref, [order])
+   order 0 ya omitted → descending (bada = rank 1)  ← default
+   order 1            → ascending (chhota = rank 1)
+```
+
+| Formula (data: 71, 62, 45) | Result |
+|---|---|
+| `=RANK.EQ(62, B2:B4)` | `2` |
+| `=RANK.EQ(62, B2:B4, 1)` | `2` (ascending me bhi middle position) |
+| `=RANK.EQ(99, B2:B4)` | `#N/A` (list me nahi hai) |
+
+**Tie (same values) ka behavior — yahi teen functions ka difference:**
+
+```
+Values: 100, 90, 90, 80
+
+RANK.EQ / RANK:      1, 2, 2, 4        (next rank skip: 3 nahi milta)
+RANK.AVG:            1, 2.5, 2.5, 4   (ties ka average rank milta hai)
+```
+
+**Example — Student merit list:**
+
+```
+       A         B              C
+1    Name     Marks         Rank
+2    Amit      85      =RANK.EQ(B2, $B$2:$B$6)
+3    Riya      92      =RANK.EQ(B3, $B$2:$B$6)     (drag down)
+```
+
+<Callout type="note">
+`RANK` purana function hai — compatibility ke liye hai. Naye kaam me `RANK.EQ` use karo. `RANK.AVG` tab jab ties ko average rank dena ho (competitions me).
+</Callout>
+
+---
+
+## 14. MEDIAN aur MODE — Central Tendency
+
+Average kabhi-kabhi misleading hota hai (outliers ki wajah se). Tab MEDIAN aur MODE kaam aate hain.
+
+| Function | Kaam |
+|---|---|
+| `MEDIAN` | Middle value (data sort karke beech ka number) |
+| `MODE` / `MODE.SNGL` | Sabse zyada repeat hone wali value |
+| `MODE.MULT` | Agar multiple modes hain to array return karta hai |
+
+```
+Data: 10, 12, 15, 15, 15, 90, 150
+
+=AVERAGE(...)    → 43.8   (90 aur 150 ne average kharab kar diya)
+=MEDIAN(...)     → 15     (sachai — middle value)
+=MODE.SNGL(...)  → 15     (sabse common)
+```
+
+<Callout type="tip">
+**Salary analysis me:** Average salary CEO ki wajah se bahut high dikhti hai. Median zyada honest picture deti hai. Data me outliers hain? MEDIAN use karo.
+</Callout>
+
+---
+
+## 15. SUMPRODUCT — Array Ka Silent Killer
+
+SUMPRODUCT range-by-range multiply karke sab jod deta hai. Ye function advanced users ka favourite hai.
+
+**Syntax:**
+```
+=SUMPRODUCT(array1, [array2], ...)
+```
+
+**Basic example:**
+
+```
+       A         B
+1    Price    Quantity
+2     10         5
+3     20         3
+4     30         2
+
+=SUMPRODUCT(A2:A4, B2:B4)   → 10×5 + 20×3 + 30×2 = 50+60+60 = 170
+```
+
+Same kaam `=SUM(A2:A4*B2:B4)` array formula se bhi hota (purane Excel me `Ctrl+Shift+Enter`), par SUMPRODUCT naturally handle karta hai — koi special entry nahi chahiye.
+
+**Weighted average — sabse common use:**
+
+```
+       A          B
+1    Marks     Weight
+2     80         0.4
+3     70         0.3
+4     90         0.3
+
+=SUMPRODUCT(A2:A4, B2:B4) / SUM(B2:B4)    → Weighted average = 81
+```
+
+**Condition ke saath (COUNTIF/SUMIF jaisa, Level 3 preview):**
+
+```
+=SUMPRODUCT((B2:B20="Delhi") * C2:C20)    → Sirf Delhi walo ka total
+=SUMPRODUCT(--(B2:B20="Delhi"))           → Delhi walo ka count
+```
+
+<Callout type="warning">
+Dono arrays ka **size same** hona chahiye, warna `#VALUE!` error. Agar range me text hai to SUMPRODUCT us position ko 0 treat karta hai.
+</Callout>
+
+---
+
+## 16. SUBTOTAL aur AGGREGATE — Filtered Data Ka Sahi Total
+
+**Problem:** Data filter karte hi SUM neeche chhupi (filtered-out) rows ko bhi jod deta hai. Report galat ho jati hai.
+
+**Solution — SUBTOTAL:**
+
+```
+=SUBTOTAL(function_num, ref1, [ref2], ...)
+```
+
+| Code | Function | Code | Function |
+|---|---|---|---|
+| 1 | AVERAGE | 101 | AVERAGE (hidden rows ignore) |
+| 2 | COUNT | 102 | COUNT (hidden rows ignore) |
+| 3 | COUNTA | 103 | COUNTA (hidden rows ignore) |
+| 9 | **SUM** | 109 | **SUM (hidden rows ignore)** |
+| 4 | MAX | 104 | MAX |
+| 5 | MIN | 105 | MIN |
+
+```
+=SUBTOTAL(9, B2:B100)     → Filter lagane par sirf visible rows ka SUM
+=SUBTOTAL(109, B2:B100)   → Manually hidden rows bhi ignore
+```
+
+<Callout type="note">
+Code **9 vs 109** ka difference: 9 sirf filter-out rows ignore karta hai; 109 manually hidden rows bhi ignore karta hai. Filtered reports me hamesha **9 series** use karo.
+</Callout>
+
+### AGGREGATE — SUBTOTAL Ka Upgrade
+
+```
+=AGGREGATE(function_num, options, ref1, [ref2], ...)
+```
+
+- **19 functions** (SUM se lekar MEDIAN, PERCENTILE tak)
+- **Options:** errors ignore karo, hidden rows ignore karo, nested SUBTOTAL/AGGREGATE ignore karo
+
+```
+=AGGREGATE(9, 5, B2:B100)
+          ↑  ↑
+        SUM  ignore errors + hidden rows
+
+=AGGREGATE(14, 6, B2:B100, 1)    → 14 = LARGE, 1st largest, errors ignore
+```
+
+`options` values: 0=ignore nothing ... 6=ignore errors+hidden rows, 7=ignore hidden+errors (typo-safe pick: **6** ya **7**).
+
+**Error-proof average:**
+
+```
+=AGGREGATE(1, 6, C2:C50)    → Range me #DIV/0! ho tab bhi average dega
+```
+
+---
+
+## 17. RAND aur RANDBETWEEN — Random Numbers
+
+| Function | Kaam | Volatility |
+|---|---|---|
+| `RAND()` | 0 se 1 ke beech random decimal | Har recalculation par naya number |
+| `RANDBETWEEN(bottom, top)` | bottom aur top ke beech random integer | Har recalculation par naya number |
+
+```
+=RAND()                 → 0.3478291...
+=RANDBETWEEN(1, 100)    → 73 (koi bhi 1-100)
+=RANDBETWEEN(1000, 9999) → 4-digit random (OTP simulation)
+```
+
+**Practice data banana:**
+
+```
+=RANDBETWEEN(50, 100)          → Test marks
+=RANDBETWEEN(10000, 50000)     → Test salaries
+```
+
+**Random decimal specific range me:**
+
+```
+=RAND() * 9 + 1        → 1 se 10 ke beech decimal
+```
+
+<Callout type="warning">
+RAND/RANDBETWEEN **volatile** functions hain — file open karo, kuch edit karo, sab random values change ho jayenge. Freeze karne ke liye: values select karo → `Ctrl+C` → `Ctrl+Alt+V` → **Values** → OK. Ab permanent ho gaye.
+</Callout>
+
+---
+
+## 18. Statistical Functions — Overview (Deep Dive Baad Mein)
+
+Ye functions data analysis me use hote hain. Abhi overview kaafi hai — Level 4/5 me detail me jayenge:
+
+| Function | Kaam | Example |
+|---|---|---|
+| `STDEV.S` | Sample ka standard deviation (spread measure) | `=STDEV.S(B2:B50)` |
+| `VAR.S` | Sample ka variance | `=VAR.S(B2:B50)` |
+| `CORREL` | Do arrays ke beech correlation (-1 se +1) | `=CORREL(A2:A30, B2:B30)` |
+| `PERCENTILE.INC` | k-th percentile (median = 50th) | `=PERCENTILE.INC(B2:B50, 0.9)` → 90th percentile |
+| `QUARTILE.INC` | Quartile (Q1=0.25, median=0.5, Q3=0.75) | `=QUARTILE.INC(B2:B50, 1)` |
+
+```
+=PERCENTILE.INC(B2:B100, 0.9)     → 90% students isse kam marks paate hain
+=CORREL(AdSpend, Sales)            → 0.85 = strong positive relation
+```
+
+---
+
+## 19. Common Mistakes & Quick Fixes
+
+| Problem | Reason | Fix |
+|---|---|---|
+| SUM galat total de raha hai | Range me text-formatted numbers | Text to Columns se convert karo |
+| COUNT kam aa raha hai | Text values count nahi hote | COUNTA use karo |
+| ROUND ke baad bhi pura decimal dikhta hai | Sirf format lagaya, ROUND nahi | `=ROUND(...)` function use karo |
+| RANDBETWEEN values change ho rahe | Volatile function hai | Paste Special → Values |
+| Filter ke baad SUM same dikhta | Normal SUM chhupi rows jodta hai | `SUBTOTAL(9, ...)` use karo |
+| `#VALUE!` in SUMPRODUCT | Arrays ki size alag | Ranges barabar karo |
+| `#NUM!` in SQRT | Negative number ka root | `=SQRT(ABS(...))` ya data check karo |
+| RANK sabko same rank de raha | Duplicate values (ties) | Normal hai — RANK.AVG try karo |
+
+---
+
+## 20. Practice Task — Sales Performance Sheet
+
+Ye data banao aur saare functions apply karo:
+
+```
+        A         B       C        D         E
+1     Emp ID    Name   Sales   Target   Achievement%
+2     E01       Amit   45200   40000    =C2/D2
+3     E02       Riya   38000   42000    =C3/D3
+4     E03       Rohan  61500   50000    ...
+5     E04       Sana   27500   35000
+6     E05       Vikram 54800   45000
+```
+
+**Tasks:**
+1. Total sales: `=SUM(C2:C6)`
+2. Average sales: `=AVERAGE(C2:C6)`
+3. Highest / lowest sales: `MAX` / `MIN`
+4. Kitne employees ne target achieve kiya (Achievement% > 100%): count karo (hint: Level 3 ka COUNTIF)
+5. Top performer ki sales: `=LARGE(C2:C6, 1)`; second best: `=LARGE(C2:C6, 2)`
+6. Sabka rank nikalo: `=RANK.EQ(C2, $C$2:$C$6)`
+7. Achievement% ko 0 decimals me round karo: `=ROUND(C2/D2, 0)`
+8. Sales ko nearest 500 par round karo: `=MROUND(C2, 500)`
+9. Target ke hisaab se weighted average achievement nikalo (SUMPRODUCT se)
+10. Filter lagakar (sirf E01, E03, E05 dikhana) SUBTOTAL se visible rows ka sum nikalo — compare karo normal SUM se
+11. Practice ke liye `RANDBETWEEN(30000, 70000)` se sales column fill karo, phir Paste Special → Values se freeze karo
+
+---
+
+## 21. Quick Reference Card
+
+| Function | Syntax | One-line kaam |
+|---|---|---|
+| SUM | `=SUM(range)` | Total |
+| AVERAGE | `=AVERAGE(range)` | Average |
+| MIN / MAX | `=MIN(range)` | Smallest / largest |
+| COUNT | `=COUNT(range)` | Numbers count |
+| COUNTA | `=COUNTA(range)` | Non-blank count |
+| COUNTBLANK | `=COUNTBLANK(range)` | Blank count |
+| PRODUCT | `=PRODUCT(range)` | Multiply all |
+| ROUND | `=ROUND(n, digits)` | Round normally |
+| ROUNDUP / ROUNDDOWN | `=ROUNDUP(n, digits)` | Always up / always down |
+| INT / TRUNC | `=INT(n)` / `=TRUNC(n, digits)` | Integer nikaalo |
+| MOD | `=MOD(n, divisor)` | Remainder |
+| QUOTIENT | `=QUOTIENT(n, divisor)` | Full divisions |
+| ABS | `=ABS(n)` | Negative → positive |
+| POWER / SQRT | `=POWER(n, p)` / `=SQRT(n)` | Power / square root |
+| CEILING / FLOOR / MROUND | `=CEILING(n, sig)` | Round to multiple |
+| LARGE / SMALL | `=LARGE(range, k)` | k-th biggest / smallest |
+| RANK.EQ | `=RANK.EQ(n, range, [order])` | Position in list |
+| MEDIAN / MODE.SNGL | `=MEDIAN(range)` | Middle / most frequent |
+| SUMPRODUCT | `=SUMPRODUCT(a1, a2)` | Multiply arrays + sum |
+| SUBTOTAL | `=SUBTOTAL(9, range)` | Filter-aware total |
+| AGGREGATE | `=AGGREGATE(fn, opt, range, [k])` | Error-proof stats |
+| RAND / RANDBETWEEN | `=RANDBETWEEN(1, 100)` | Random numbers |
+
+---
+

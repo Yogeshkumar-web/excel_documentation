@@ -1,0 +1,529 @@
+# Level 3: Logical Functions (Excel ki Decision-Making Power)
+
+Excel mein sirf calculate karna kaafi nahi hota — **decision lena** bhi zaroori hai. "Agar sales 1 lakh se zyada hai to bonus do, warna nahi" — ye sab **Logical Functions** se hota hai. Is level mein hum seekhenge ki Excel ko **sochna** kaise sikhate hain.
+
+Is lesson ke baad aap:
+- Simple aur complex conditions likh sakte hain (`IF`, `AND`, `OR`)
+- Nested (andar-andar) logic bana sakte hain
+- Errors ko user-friendly messages mein badal sakte hain (`IFERROR`, `IFNA`)
+- Naye modern functions `IFS` aur `SWITCH` ka sahi use kar sakte hain
+
+<Callout type="note">
+**Samajhne ka base:** Har logical function ka answer hamesha `TRUE` ya `FALSE` hota hai — Excel ki bhasha mein `1` ya `0`. Agar ye clear hai, to aage sab aasaan hai.
+</Callout>
+
+---
+
+## Sample Data — Is Lesson Mein Hum Ye Table Use Karenge
+
+Poore lesson mein practice ke liye ye table imagine karein:
+
+| A | B | C | D |
+|---|---|---|---|
+| **Name** | **Sales** | **Target** | **Rating** |
+| Ravi | 1,20,000 | 1,00,000 | A |
+| Priya | 80,000 | 1,00,000 | B |
+| Amit | 1,50,000 | 1,00,000 | A |
+| Neha | 95,000 | 1,00,000 | C |
+
+---
+
+## 1. IF — Ek Condition, Do Results
+
+### Kya hai?
+`IF` Excel ka sabse popular logical function hai. Ye ek **condition** check karta hai:
+- Condition **TRUE** ho → pehla result
+- Condition **FALSE** ho → doosra result
+
+### Syntax
+
+```excel
+=IF(logical_test, value_if_true, value_if_false)
+```
+
+- `logical_test` — jo check karna hai (jaise `B2>100000`)
+- `value_if_true` — condition sahi ho to kya dikhana hai
+- `value_if_false` — condition galat ho to kya dikhana hai
+
+### Example 1: Target Poora Hua Ya Nahi?
+
+```excel
+=IF(B2>=C2, "Achieved", "Not Achieved")
+```
+
+- Ravi ke liye: `1,20,000 >= 1,00,000` → TRUE → **"Achieved"**
+- Priya ke liye: `80,000 >= 1,00,000` → FALSE → **"Not Achieved"**
+
+### Example 2: Bonus Calculation (Number Return)
+
+```excel
+=IF(B2>=C2, B2*10%, 0)
+```
+
+Sales target se zyada ho to 10% bonus, warna zero.
+
+<Callout type="tip">
+**Tip:** `value_if_true` aur `value_if_false` mein aap text (`"Achieved"`), number (`500`), ya **doosra formula** bhi rakh sakte hain. Quotes sirf text ke liye lagate hain — numbers mein nahi.
+</Callout>
+
+### Operators jo conditions mein use hote hain
+
+| Operator | Matlab | Example |
+|---|---|---|
+| `=` | Equal to | `B2=C2` |
+| `>` | Greater than | `B2>100000` |
+| `<` | Less than | `B2<50000` |
+| `>=` | Greater than or equal | `B2>=C2` |
+| `<=` | Less than or equal | `B2<=C2` |
+| `<>` | Not equal to | `D2<>"A"` |
+
+### Common Mistakes
+
+- **Text ko bina quotes ke likhna** — `=IF(B2>100000, Achieved, ...)` → `#NAME?` error aayega. Sahi: `"Achieved"`.
+- **Sirf condition likh dena aur result bhoolna** — `=IF(B2>100000)` incomplete hai, Excel kuch batayega nahi. Teeno parts zaroori hain.
+- **Text comparison mein case sensitivity** — Excel mein `"A"="a"` → TRUE hota hai (case-sensitive nahi hai).
+
+---
+
+## 2. Nested IF — IF ke Andar IF
+
+### Kya hai?
+Jab ek condition se **do se zyada outcomes** chahiye, tab IF ke andar IF lagate hain. Excel pehli condition check karta hai; agar wo galat ho, to agli condition mein ghusta jaata hai — jaise ek decision tree.
+
+### Real-world Logic: Grade System
+
+```
+Marks >= 90 → "A+"
+Marks >= 75 → "A"
+Marks >= 50 → "B"
+else        → "Fail"
+```
+
+### Formula
+
+```excel
+=IF(B2>=90, "A+", IF(B2>=75, "A", IF(B2>=50, "B", "Fail")))
+```
+
+Excel kaise evaluate karta hai (B2 = 80 ke liye):
+1. `80>=90`? ❌ FALSE → agle IF mein jaao
+2. `80>=75`? ✅ TRUE → **"A"** return karo, aage check nahi hoga
+
+### Example: Sales Bonus Slabs
+
+```excel
+=IF(B2>=150000, "Gold", IF(B2>=100000, "Silver", "Bronze"))
+```
+
+- Amit (1,50,000) → "Gold"
+- Ravi (1,20,000) → "Silver"
+- Neha (95,000) → "Bronze"
+
+<Callout type="warning">
+**Warning:** Nested IF mein **order zaroori hai**. Hamesha **sabse badi value pehle** check karein. Agar aap `=IF(B2>=100000,"Silver",IF(B2>=150000,"Gold",...))` likhenge, to 1,50,000 wale bhi "Silver" ban jayenge kyunki pehli condition hi TRUE ho jayegi.
+</Callout>
+
+### 3 IF se Zyada Ho Jayein Toh?
+
+Excel purane versions mein **64 levels** tak nesting allow karta hai — par itna complex mat banaiye! **5+ conditions** ke liye naya `IFS` function use karein (Section 7 mein detail se samjha hai). Woh formula chhota, readable aur maintainable rehta hai.
+
+---
+
+## 3. AND, OR, NOT, XOR — Conditions ko Combine Karna
+
+Kabhi-kabhi ek condition kaafi nahi hoti. "Bonus tab do jab sales zyada ho **AUR** rating A ho" — aisi situations ke liye ye 4 functions hain.
+
+### 3.1 AND — Sab Sahi Ho Tabhi TRUE
+
+```excel
+=AND(condition1, condition2, ...)
+```
+
+**Rule:** Saari conditions TRUE → result `TRUE`. Koi ek bhi FALSE → result `FALSE`.
+
+### Example: Bonus ke liye Dono Cheez Zaroori
+
+```excel
+=IF(AND(B2>=C2, D2="A"), "Bonus Milega", "Nahi Milega")
+```
+
+- Ravi: Sales ✅ aur Rating ✅ → **"Bonus Milega"**
+- Amit: Sales ✅ aur Rating ✅ → **"Bonus Milega"**
+- Priya: Sales ❌ → **"Nahi Milega"**
+
+### 3.2 OR — Koi Ek Bhi Sahi Ho to TRUE
+
+```excel
+=OR(condition1, condition2, ...)
+```
+
+**Rule:** Koi ek condition TRUE → result `TRUE`. Sab FALSE tabhi result `FALSE`.
+
+### Example: Koi Bhi Ek Target Pura Ho to Motivate
+
+```excel
+=IF(OR(B2>=C2, D2="A"), "Good Performance", "Needs Improvement")
+```
+
+- Priya ki sales kam hai, par agar rating A hoti, to bhi "Good Performance" milta.
+
+### AND vs OR — Ek Nazar Mein
+
+| B2 (Sales) | C2 (Target) | `AND(B2>=C2, D2="A")` | `OR(B2>=C2, D2="A")` |
+|---|---|---|---|
+| 1,20,000 (A) | 1,00,000 | TRUE | TRUE |
+| 80,000 (A) | 1,00,000 | FALSE | TRUE |
+| 1,20,000 (B) | 1,00,000 | FALSE | TRUE |
+| 80,000 (B) | 1,00,000 | FALSE | FALSE |
+
+### 3.3 NOT — Result Ulti Kar Do
+
+```excel
+=NOT(logical_value)
+```
+
+TRUE ko FALSE, aur FALSE ko TRUE kar deta hai.
+
+### Example: Rating A nahi honi chahiye
+
+```excel
+=IF(NOT(D2="A"), "Review Needed", "OK")
+```
+
+### 3.4 XOR — Exactly Ek TRUE Ho
+
+```excel
+=XOR(condition1, condition2, ...)
+```
+
+**Rule:** Conditions mein se **exactly ek** TRUE ho tabhi result `TRUE`. (Dono TRUE ya dono FALSE → FALSE.)
+
+### Example: Do Mein Se Koi Ek Source se Target Achieve
+
+```excel
+=IF(XOR(B2>=C2, D2="A"), "Partial Achievement", "Clear Case")
+```
+
+- Sales TRUE + Rating FALSE → TRUE → "Partial Achievement"
+- Sales TRUE + Rating TRUE → FALSE (dono se ho gaya — "Clear Case" / full achievement)
+
+<Callout type="note">
+**XOR kahan kaam aata hai real life mein?** Jahan "exactly ek" condition valid honi chahiye — jaise form validation (email ya phone, dono mein se ek hi do), ya attendance system (either check-in ya check-out, dono nahi).
+</Callout>
+
+### Nested vs AND — Kyun AND Behtar Hai?
+
+Ghalat approach (duplicate logic):
+
+```excel
+=IF(B2>=C2, IF(D2="A", "Bonus", "No Bonus"), "No Bonus")
+```
+
+Sahi approach (clean):
+
+```excel
+=IF(AND(B2>=C2, D2="A"), "Bonus", "No Bonus")
+```
+
+Dono kaam karte hain, par `AND` wala **padhne mein aasaan** hai aur baad mein condition badalni ho to sirf ek jagah edit karni padti hai.
+
+---
+
+## 4. IFERROR — Error ko Custom Message Mein Badalna
+
+### Kya hai?
+Formula mein kabhi-kabhi error aa jaata hai — `#DIV/0!`, `#N/A`, `#VALUE!`, `#REF!`. `IFERROR` kisi bhi error ko pakad kar aapka message dikhata hai, taaki report clean dikhe.
+
+### Syntax
+
+```excel
+=IFERROR(value, value_if_error)
+```
+
+### Example 1: Division mein Zero ki Problem
+
+Agar K2 mein quantity hai aur L2 mein rate:
+
+```excel
+=K2/L2
+```
+
+Quantity zero ho → `#DIV/0!` 💥
+
+```excel
+=IFERROR(K2/L2, "Check Quantity")
+```
+
+Ab zero quantity pe clean message aayega.
+
+### Example 2: VLOOKUP ke Saath (Bahut Common)
+
+```excel
+=IFERROR(VLOOKUP(A2, Data!$A$2:$D$100, 2, FALSE), "Record Not Found")
+```
+
+VLOOKUP ko value nahi milti → `#N/A` aata. `IFERROR` usay "Record Not Found" mein badal deta hai.
+
+### Example 3: Calculation Safe Banana
+
+```excel
+=IFERROR((B2-C2)/C2, 0)
+```
+
+Profit % nikalna hai; agar C2 (cost) zero ya blank hai to 0 dikhayega, error nahi.
+
+<Callout type="warning">
+**Warning — Zyada IFERROR Se Bacho:** `IFERROR` **saare** errors ko chhupa deta hai. Agar formula mein `#REF!` ya galat syntax ki wajah se error hai, to `IFERROR` usay bhi chhupa dega aur aapko pata nahi chalega ki formula ghalat hai. Debugging ke time pe pehle `IFERROR` hata kar asli error dekhein — ya sirf known risky parts pe lagayein.
+</Callout>
+
+---
+
+## 5. IFNA — Sirf #N/A Handle Karna
+
+### IFERROR vs IFNA — Farq Samjho
+
+| | `IFERROR` | `IFNA` |
+|---|---|---|
+| Kaunsa error pakadta hai | **Saare** errors | Sirf `#N/A` |
+| Kab use karein | General safety net | Lookup formulas (VLOOKUP/XLOOKUP/MATCH) |
+
+### Kya hai?
+`IFNA` sirf tab kaam karta hai jab error specifically `#N/A` ho — yaani jab value **nahi milti**. Baaki errors (`#DIV/0!`, `#VALUE!`) ko waisa hi chhod deta hai, jo debugging mein madad karta hai.
+
+### Syntax
+
+```excel
+=IFNA(value, value_if_na)
+```
+
+### Example: VLOOKUP Mein Sirf Missing Record Handle Karna
+
+```excel
+=IFNA(VLOOKUP(A2, Data!$A$2:$D$100, 3, FALSE), "Not Found")
+```
+
+- Value nahi milti → `#N/A` → "Not Found" ✅
+- Agar formula mein koi **doosra** error ho (jaise range ghalat) → error **dikhega**, chhupa nahi hoga ✅ (Yehi iska fayda hai IFERROR se)
+
+<Callout type="tip">
+**Practical Rule:** VLOOKUP, XLOOKUP, HLOOKUP, MATCH, INDEX-MATCH jaise **lookup formulas** mein `IFNA` prefer karein. Aise formulas mein doosre errors rarely hote, aur agar ho bhi jayein to woh dikhenge — jo sahi hai.
+</Callout>
+
+---
+
+## 6. IFS — Multiple Conditions, Bina Nesting Ke (Naya Function)
+
+### Kya hai?
+Excel 2019 / Microsoft 365 mein aaya `IFS` function — **multiple conditions ek hi function mein**, bina IF ke andar IF ke. Purane `=IF(IF(IF(...)))` wale jhanjhat ka modern replacement.
+
+### Syntax
+
+```excel
+=IFS(condition1, result1, [condition2, result2], ...)
+```
+
+- Condition TRUE → uske saath ka result
+- Koi condition match na kare → `#N/A` error (isliye **last condition hamesha TRUE** rakhiye)
+
+### Example: Grade System (IFS Version)
+
+```excel
+=IFS(B2>=90, "A+", B2>=75, "A", B2>=50, "B", TRUE, "Fail")
+```
+
+Compare karein Nested IF ke saath:
+
+| Nested IF | IFS |
+|---|---|
+| `=IF(B2>=90,"A+",IF(B2>=75,"A",IF(B2>=50,"B","Fail")))` | `=IFS(B2>=90,"A+",B2>=75,"A",B2>=50,"B",TRUE,"Fail")` |
+
+IFS mein brackets count karna nahi padta — **har condition apne result ke saath** aati hai.
+
+### Example: Attendance Status
+
+```excel
+=IFS(B2>=95, "Excellent", B2>=80, "Good", B2>=60, "Average", TRUE, "Poor")
+```
+
+`B2` mein attendance % hai.
+
+### Common Mistakes
+
+1. **Order ghalat** — jaise Nested IF, yahan bhi **badi value pehle** check karein.
+2. **Last `TRUE` condition na dena** — agar koi condition match nahi hoti to `#N/A` aayega.
+   ```excel
+   =IFS(B2>=90, "A+", B2>=75, "A", B2>=50, "B")  ⚠️ 50 se kam → #N/A
+   ```
+3. **Excel 2016 ya purane version mein kaam nahi karega** — check karein aapka version.
+
+<Callout type="note">
+**Version Compatibility:** `IFS` aur `SWITCH` Excel 2019, Excel 2021, aur Microsoft 365 mein available hain. Agar aapki file purane Excel versions mein bhi khulni hai, to Nested IF safe option hai.
+</Callout>
+
+---
+
+## 7. SWITCH — Value ke Hissaab Se Result
+
+### Kya hai?
+`IFS` **conditions** check karta hai; `SWITCH` **ek exact value** dekhta hai aur uske basis pe result deta hai. Jab aapke paas ek cell mein code/grade/status ho aur uske hisaab se text chahiye — tab `SWITCH` perfect hai.
+
+### Syntax
+
+```excel
+=SWITCH(expression, value1, result1, [value2, result2], ..., [default])
+```
+
+### Example 1: Rating Code Se Description
+
+D2 mein rating hai (A/B/C):
+
+```excel
+=SWITCH(D2, "A", "Outstanding", "B", "Good", "C", "Average", "Invalid Rating")
+```
+
+- D2 = "A" → "Outstanding"
+- D2 = "Z" → koi value match nahi → **default** "Invalid Rating"
+
+### Example 2: Department Code Se Department Name
+
+A2 mein code hai:
+
+```excel
+=SWITCH(A2, "HR", "Human Resources", "FIN", "Finance", "OPS", "Operations", "Unknown Dept")
+```
+
+### Example 3: Bonus Percentage (Number Results)
+
+```excel
+=SWITCH(D2, "A", 15%, "B", 10%, "C", 5%, 0)
+```
+
+### SWITCH vs Nested IF vs IFS
+
+| Situation | Best Function |
+|---|---|
+| Ek value (A/B/C) ke basis pe result | **SWITCH** |
+| Ranges/conditions (>=90, >=75) | **IFS** ya Nested IF |
+| Complex multi-cell logic | AND/OR ke saath IF |
+
+### Common Mistakes
+
+- **Exact match dhundhta hai** — `SWITCH` mein `">=90"` jaise conditions nahi likh sakte. Ranges ke liye IFS use karein.
+- **Default (last) argument na dena** — match na ho to `#N/A` aayega. Hamesha ek sensible default rakhein.
+
+<Callout type="tip">
+**SWITCH ka ek smart use:** Kabhi-kabhi aapko formula ka behavior change karna hota hai bina formula edit kiye — ek "control cell" bana ke usay SWITCH se read karna. Advanced topic hai, par SWITCH isi flexibility ke liye powerful hai.
+</Callout>
+
+---
+
+## 8. TRUE() aur FALSE() — Chhote Functions, Bada Kaam
+
+### Kya hai?
+`TRUE()` aur `FALSE()` Excel ke built-in **logical values** return karte hain. Ye khud mein bahut zyada use nahi hote — par understanding important hai kyunki har logical function inhi pe based hai.
+
+### Syntax
+
+```excel
+=TRUE()
+=FALSE()
+```
+
+Ya seedha likh sakte hain (functions ki zaroorat nahi):
+
+```excel
+=TRUE
+=FALSE
+```
+
+### Kab Kaam Aate Hain?
+
+1. **Testing/validation mein:**
+   ```excel
+   =AND(B2>=C2, TRUE)
+   ```
+
+2. **Conditional Formatting ke rules mein:**
+
+3. **Checkbox ke saath (Excel Online / 365):** Cells mein insert kiye gaye checkboxes `TRUE`/`FALSE` return karte hain:
+   ```excel
+   =IF(E2, "Task Complete", "Pending")
+   ```
+   Yahan `E2` TRUE ho to task complete.
+
+<Callout type="note">
+**Yaad rakhein:** `TRUE` ko Excel number ki tarah treat karta hai — `TRUE + TRUE` = `2`. Conditions mein `TRUE` = 1, `FALSE` = 0.
+</Callout>
+
+---
+
+## Sab Kuch Ek Nazar Mein — Quick Reference Table
+
+| Function | Kaam | Example |
+|---|---|---|
+| `IF` | Ek condition, do results | `=IF(B2>=C2,"Achieved","Missed")` |
+| Nested IF | Ek se zyada outcomes | `=IF(B2>=90,"A+",IF(B2>=50,"B","Fail"))` |
+| `AND` | Sab conditions TRUE chahiye | `=AND(B2>=C2, D2="A")` |
+| `OR` | Koi ek TRUE kaafi | `=OR(B2>=C2, D2="A")` |
+| `NOT` | Logic ulti karo | `=NOT(D2="A")` |
+| `XOR` | Exactly ek TRUE | `=XOR(B2>=C2, D2="A")` |
+| `IFERROR` | Saare errors handle | `=IFERROR(B2/C2, "Error")` |
+| `IFNA` | Sirf #N/A handle | `=IFNA(VLOOKUP(...), "Not Found")` |
+| `IFS` | Multiple conditions, modern | `=IFS(B2>=90,"A+",TRUE,"Fail")` |
+| `SWITCH` | Exact value matching | `=SWITCH(D2,"A","Top","B","Good")` |
+| `TRUE/FALSE` | Logical values | `=TRUE` |
+
+---
+
+## Practice Exercises
+
+Sample data use karke ye solve karein:
+
+1. **Basic IF:** Agar Ravi ki sales 1,00,000 se zyada ho to "High Performer", warna "Standard" likho.
+2. **AND:** Agar sales target se zyada ho **aur** rating "A" ho to "Star Performer" dikhao, warna "-".
+3. **OR:** Agar sales 1,00,000 se zyada **ya** rating A ho to "Eligible" dikhao.
+4. **Nested IF:** Sales ke hisaab se grade do: >= 1,20,000 → "Gold", >= 1,00,000 → "Silver", baaki "Bronze".
+5. **IFS se repeat:** Exercise 4 ko `IFS` se likho. Farq notice karo.
+6. **SWITCH:** Rating A → 10% bonus, B → 7%, C → 5%, aur kuch bhi ho to 0.
+7. **IFERROR:** `=AVERAGE(G2:G100)` jahan G column mein errors hain — result ko safe banao.
+8. **IFNA:** VLOOKUP se employee ID dhundo; na mile to "ID Not in Database" dikhao.
+
+<details>
+<summary><strong>Answers (click to check)</strong></summary>
+
+1. `=IF(B2>100000, "High Performer", "Standard")`
+2. `=IF(AND(B2>=C2, D2="A"), "Star Performer", "-")`
+3. `=IF(OR(B2>100000, D2="A"), "Eligible", "Not Eligible")`
+4. `=IF(B2>=120000, "Gold", IF(B2>=100000, "Silver", "Bronze"))`
+5. `=IFS(B2>=120000, "Gold", B2>=100000, "Silver", TRUE, "Bronze")`
+6. `=SWITCH(D2, "A", 10%, "B", 7%, "C", 5%, 0)`
+7. `=IFERROR(AVERAGE(G2:G100), "Data Error")` — ya `=IFERROR(AVERAGEIF(...), "Data Error")` agar text values ho
+8. `=IFNA(VLOOKUP(A2, EmpDB!$A$2:$E$500, 2, FALSE), "ID Not in Database")`
+
+</details>
+
+---
+
+## Real-world Applications (Kahan Kaam Aayega)
+
+| Job Role | Example |
+|---|---|
+| **HR** | Attendance bonus, leave eligibility, salary slab calculation |
+| **Sales** | Target achievement status, commission tiers, performance rating |
+| **Finance** | Payment status (Paid/Pending/Overdue), audit flags |
+| **Operations** | Inventory reorder alerts, quality check pass/fail |
+| **Data Analyst** | Cleaning lookup errors, categorizing data, validation flags |
+
+---
+
+## Common Mistakes Checklist
+
+- [ ] Text ko quotes mein likhna bhool gaye (`#NAME?` error)
+- [ ] Conditions galat order mein (badi value baad mein aa gayi)
+- [ ] Nested IF itna deep kar diya ki padhna mushkil ho gaya → `IFS` use karo
+- [ ] `IFERROR` se real errors bhi chhup gaye (debugging mushkil)
+- [ ] `SWITCH` mein ranges dene ki koshish ki (SWITCH sirf exact match karta hai)
+- [ ] Purane Excel version mein `IFS`/`SWITCH` use karne ki koshish ki
+- [ ] `AND`/`OR` ke results ko `IF` ke andar nahi daala (sirf TRUE/FALSE dikh raha hai)
+
+---

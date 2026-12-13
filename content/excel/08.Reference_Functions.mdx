@@ -1,0 +1,528 @@
+{/* Requirements: remark-gfm (tables) aur ek `Callout` component (type: "tip" | "warning" | "note"). */}
+
+# Level 8: Excel Reference Functions (Lookup ki Neev)
+
+Is lesson mein aap seekhenge ki Excel mein **position** aur **reference** se kaise kaam hota hai: kaunsi row, kaunsa column, aur us jagah par kya value hai.
+Workplace scenario: price list, salary slab ya region-wise sales sheet se sahi value apne aap uthani hai, bina haath se dhundhe.
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye**
+
+- Cell references aur ranges (`A1`, `A2:D5`)
+- Relative, absolute (`$A$2`) aur mixed (`$A2`, `A$2`) reference
+- `SUM`, `IF`, `IFERROR` / `IFNA`
+
+**Key terms**
+
+| Term | Matlab |
+| --- | --- |
+| Reference | Cell ya range ka pata, jaise `B2:B5` |
+| Position | Range ke **andar** ka number, 1 se shuru. Sheet ka row number nahi |
+| Array | Values ka set, ek row, column ya grid |
+| Volatile function | Har recalculation par chalta hai (`OFFSET`, `INDIRECT`) |
+
+**Core idea:** `MATCH` batata hai "kahan hai", `INDEX` batata hai "wahan kya hai".
+
+**Sample data** (is lesson mein baar-baar use hoga):
+
+| Row | A: Code | B: Product | C: Price | D: Stock |
+| --- | --- | --- | --- | --- |
+| 1 | Code | Product | Price | Stock |
+| 2 | P-101 | Pen | 20 | 150 |
+| 3 | P-102 | Notebook | 60 | 80 |
+| 4 | P-103 | Bag | 450 | 25 |
+| 5 | P-104 | Bottle | 199 | 40 |
+
+## 2. Step-by-Step Guide: INDEX + MATCH Lookup Banana
+
+1. **Input cell banayein.** `G2` mein code likhein: `P-103`.
+2. **Position nikaalein.**
+
+```excel
+=MATCH(G2, $A$2:$A$5, 0)
+```
+
+Result: `3`
+
+3. **Us position ki value nikaalein.**
+
+```excel
+=INDEX($B$2:$B$5, 3)
+```
+
+Result: `Bag`
+
+4. **Dono ko jodein.**
+
+```excel
+=INDEX($B$2:$B$5, MATCH(G2, $A$2:$A$5, 0))
+```
+
+5. **Not-found handle karein.**
+
+```excel
+=IFNA(INDEX($B$2:$B$5, MATCH(G2, $A$2:$A$5, 0)), "Not found")
+```
+
+6. **Dropdown lagayein** (optional): `G2` select karein, phir **Data > Data Validation > Allow: List > Source:** `=$A$2:$A$5`.
+
+**Kaam ke shortcuts**
+
+| Kaam | Windows | Mac |
+| --- | --- | --- |
+| Reference ko `$` se lock karna | `F4` | `Cmd + T` ya `F4` |
+| Paste Special dialog | `Ctrl + Alt + V` | `Control + Cmd + V` |
+| Hyperlink insert karna | `Ctrl + K` | `Cmd + K` |
+
+## 3. Syntax aur Function Breakdown
+
+Square brackets `[ ]` wale arguments optional hain.
+
+### 3.1 ROW aur ROWS
+
+```excel
+=ROW([reference])
+=ROWS(array)
+```
+
+`ROW` row **number** deta hai, `ROWS` range mein rows ki **ginti**.
+
+| Formula | Result |
+| --- | --- |
+| `=ROW(C5)` | `5` |
+| `=ROW()` | Jis cell mein formula hai uski row |
+| `=ROWS(A2:A5)` | `4` |
+
+Auto serial number (header row 1 mein ho):
+
+```excel
+=ROW() - 1
+```
+
+Excel Table (`Products`) mein, jo header ki jagah badalne par bhi sahi rahe:
+
+```excel
+=ROW() - ROW(Products[#Headers])
+```
+
+### 3.2 COLUMN aur COLUMNS
+
+```excel
+=COLUMN([reference])
+=COLUMNS(array)
+```
+
+| Formula | Result |
+| --- | --- |
+| `=COLUMN(C5)` | `3` |
+| `=COLUMNS(A1:D1)` | `4` |
+
+`VLOOKUP` ka column number hardcode karne ke bajaye:
+
+```excel
+=VLOOKUP("P-103", $A$2:$D$5, COLUMNS($A$1:$C$1), FALSE)
+```
+
+Result: `450`. Range ke andar column insert ho to count bhi badh jata hai.
+
+### 3.3 MATCH: Position batata hai
+
+```excel
+=MATCH(lookup_value, lookup_array, [match_type])
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `lookup_value` | Haan | Kya dhundna hai |
+| `lookup_array` | Haan | Ek row **ya** ek column |
+| `match_type` | Nahi (default `1`) | Match ka tareeka |
+
+| match_type | Behaviour | Data kaisa ho |
+| --- | --- | --- |
+| `0` | Exact match, pehla occurrence | Kisi bhi order mein |
+| `1` | `lookup_value` se chhoti ya barabar sabse badi value | Ascending sorted |
+| `-1` | `lookup_value` se badi ya barabar sabse chhoti value | Descending sorted |
+
+<Callout type="warning">
+
+Default `1` hai, exact nahi. `0` likhna bhool gaye to bina error ke **galat** result aa sakta hai.
+
+</Callout>
+
+`MATCH` case-insensitive hai. `match_type` `0` ke saath wildcards chalte hain:
+
+| Formula | Result |
+| --- | --- |
+| `=MATCH("Bag", B2:B5, 0)` | `3` |
+| `=MATCH("Note*", B2:B5, 0)` | `2` |
+| `=MATCH(100, C2:C5, 0)` | `#N/A` |
+
+Microsoft 365 / Excel 2021+ mein `XMATCH` bhi hai, jiska default exact match hai.
+
+### 3.4 INDEX: Position se value nikalta hai
+
+```excel
+=INDEX(array, row_num, [column_num])
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `array` | Haan | Jis range se value chahiye |
+| `row_num` | Haan | Range ke andar kaunsi row |
+| `column_num` | Nahi | Range ke andar kaunsa column |
+
+| Formula | Result |
+| --- | --- |
+| `=INDEX(B2:B5, 3)` | `Bag` |
+| `=INDEX(A2:D5, 2, 3)` | `60` |
+| `=SUM(INDEX(A2:D5, 0, 4))` | `295` |
+
+`row_num` ya `column_num` mein `0` dene par poora column ya row milta hai.
+
+### 3.5 INDEX + MATCH combo
+
+```excel
+=INDEX(return_range, MATCH(lookup_value, lookup_range, 0))
+```
+
+| Point | `VLOOKUP` | INDEX + MATCH |
+| --- | --- | --- |
+| Left side se value lana | Nahi | Haan |
+| Column insert karne par | Column number galat ho sakta hai | References adjust ho jate hain |
+| Two-way lookup | `MATCH` ki madad chahiye | Seedha |
+| Padhne mein | Aasan | Thoda lamba |
+
+**Left lookup:** product naam se code nikaalna.
+
+```excel
+=INDEX($A$2:$A$5, MATCH("Bag", $B$2:$B$5, 0))
+```
+
+Result: `P-103`
+
+<Callout type="note">
+
+`return_range` aur `lookup_range` ki **shuru ki row aur size same** rakhein. Ek `B2:B5` aur dusra `A1:A5` hua to ek row ka shift aa jayega.
+
+</Callout>
+
+Microsoft 365 / Excel 2021+ mein `XLOOKUP` yeh sab ek function mein karta hai. INDEX + MATCH purane versions mein bhi chalta hai.
+
+### 3.6 CHOOSE: Number se option chunna
+
+```excel
+=CHOOSE(index_num, value1, [value2], ...)
+```
+
+`index_num` 1 se options ki ginti tak hona chahiye (maximum 254 values).
+
+| Formula | Result |
+| --- | --- |
+| `=CHOOSE(2, "Low", "Medium", "High")` | `Medium` |
+
+**Indian FY quarter** (April = Q1), `A2` mein date:
+
+```excel
+=CHOOSE(MONTH(A2), "Q4","Q4","Q4","Q1","Q1","Q1","Q2","Q2","Q2","Q3","Q3","Q3")
+```
+
+13-Dec-2026 ka result: `Q3`
+
+### 3.7 OFFSET: Kisi point se khisak kar range
+
+```excel
+=OFFSET(reference, rows, cols, [height], [width])
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `reference` | Haan | Starting point |
+| `rows` | Haan | Kitni rows neeche (negative = upar) |
+| `cols` | Haan | Kitne columns daayein (negative = baayein) |
+| `height`, `width` | Nahi | Result range ka size |
+
+| Formula | Result |
+| --- | --- |
+| `=OFFSET(A1, 3, 1)` | `Bag` |
+| `=SUM(OFFSET(C1, 1, 0, 4, 1))` | `729` |
+
+### 3.8 INDIRECT: Text ko reference banana
+
+```excel
+=INDIRECT(ref_text, [a1])
+```
+
+`a1` = `TRUE` ya blank matlab `A1` style, `FALSE` matlab `R1C1` style.
+
+| Formula | Result |
+| --- | --- |
+| `=INDIRECT("C4")` | `450` |
+| `=INDIRECT("C" & 3)` | `60` |
+
+Sheet ka naam cell se lena (`G1` = `Jan`):
+
+```excel
+=SUM(INDIRECT("'" & G1 & "'!B2:B10"))
+```
+
+Single quotes spaces wale sheet names ke liye zaroori hain.
+
+<Callout type="warning">
+
+`INDIRECT` ke andar likha address row/column insert karne par **update nahi hota**. Dusri workbook band ho to `#REF!` aata hai. User input ko seedha `INDIRECT` mein dene se koi bhi range padhi ja sakti hai, isliye dropdown se restrict karein.
+
+</Callout>
+
+### 3.9 ADDRESS: Row/column number se address banana
+
+```excel
+=ADDRESS(row_num, column_num, [abs_num], [a1], [sheet_text])
+```
+
+| abs_num | `=ADDRESS(2,3,abs_num)` |
+| --- | --- |
+| `1` (default) | `$C$2` |
+| `2` | `C$2` |
+| `3` | `$C2` |
+| `4` | `C2` |
+
+`ADDRESS` sirf **text** deta hai. Value chahiye to `INDIRECT(ADDRESS(...))`, ya behtar `INDEX`.
+
+Column number se letter:
+
+```excel
+=SUBSTITUTE(ADDRESS(1, 28, 4), "1", "")
+```
+
+Result: `AB`
+
+### 3.10 TRANSPOSE: Rows ko columns banana
+
+```excel
+=TRANSPOSE(array)
+```
+
+`=TRANSPOSE(A1:D5)` se 5 x 4 ki table 4 x 5 ban jati hai.
+
+| Method | Source badalne par update | Kaise |
+| --- | --- | --- |
+| `TRANSPOSE` function | Haan | 365 / 2021+: `Enter`. Purana Excel: pehle output range select karein, phir `Ctrl + Shift + Enter` |
+| Paste Special | Nahi | Copy, **Paste Special > Transpose** |
+
+Blank source cells `TRANSPOSE` mein `0` dikhte hain.
+
+### 3.11 HYPERLINK: Clickable link
+
+```excel
+=HYPERLINK(link_location, [friendly_name])
+```
+
+| Target | Formula |
+| --- | --- |
+| Website | `=HYPERLINK("https://example.com", "Website")` |
+| Email | `=HYPERLINK("mailto:team@example.com", "Email bhejein")` |
+| Isi workbook ki sheet | `=HYPERLINK("#'Sales Data'!A1", "Sales par jayein")` |
+
+**Searched row par jump** (`G2` mein code):
+
+```excel
+=HYPERLINK("#A" & (MATCH(G2, $A$2:$A$5, 0) + 1), "Row kholein")
+```
+
+### 3.12 Excel formula kaise evaluate karta hai
+
+```excel
+=INDEX($C$2:$C$5, MATCH("P-104", $A$2:$A$5, 0))
+```
+
+| Step | Kya hua | Result |
+| --- | --- | --- |
+| 1 | `MATCH` ne `A2:A5` mein `P-104` dhunda | `4` |
+| 2 | `INDEX` ne `C2:C5` ki 4th value li | `199` |
+
+## 4. Realistic Worked Examples
+
+### Example 1 (Basic): Product search card
+
+Sample data use karein, `G2` = `P-102`.
+
+| Field | Formula | Result |
+| --- | --- | --- |
+| Product | `=INDEX($B$2:$B$5, MATCH($G$2,$A$2:$A$5,0))` | Notebook |
+| Price | `=INDEX($C$2:$C$5, MATCH($G$2,$A$2:$A$5,0))` | 60 |
+| Stock | `=INDEX($D$2:$D$5, MATCH($G$2,$A$2:$A$5,0))` | 80 |
+
+### Example 2 (Real-world): Two-way lookup, region x month
+
+Alag sheet par:
+
+| Row | A: Region | B: Jan | C: Feb | D: Mar |
+| --- | --- | --- | --- | --- |
+| 1 | Region | Jan | Feb | Mar |
+| 2 | North | 120 | 135 | 150 |
+| 3 | South | 90 | 110 | 95 |
+| 4 | West | 200 | 180 | 220 |
+
+`F2` = `South`, `G2` = `Feb`
+
+```excel
+=INDEX($B$2:$D$4, MATCH(F2, $A$2:$A$4, 0), MATCH(G2, $B$1:$D$1, 0))
+```
+
+Result: `110`
+
+### Example 3 (Real-world): Commission slab (approximate match)
+
+| Row | A: Sales From | B: Rate |
+| --- | --- | --- |
+| 2 | 0 | 0% |
+| 3 | 10000 | 2% |
+| 4 | 50000 | 5% |
+| 5 | 100000 | 8% |
+
+`D2` = `72000`
+
+```excel
+Rate:       =INDEX($B$2:$B$5, MATCH(D2, $A$2:$A$5, 1))
+Commission: =D2 * INDEX($B$2:$B$5, MATCH(D2, $A$2:$A$5, 1))
+```
+
+Result: `5%` aur `3600`. Slab column ascending sorted hona zaroori hai.
+
+### Example 4 (Real-world): Do conditions par lookup
+
+| Row | A: City | B: Item | C: Rate |
+| --- | --- | --- | --- |
+| 2 | Pune | Chair | 1200 |
+| 3 | Pune | Desk | 3500 |
+| 4 | Delhi | Chair | 1350 |
+| 5 | Delhi | Desk | 3800 |
+
+`E2` = `Delhi`, `F2` = `Chair`
+
+```excel
+=INDEX($C$2:$C$5, MATCH(1, ($A$2:$A$5=E2) * ($B$2:$B$5=F2), 0))
+```
+
+Result: `1350`. Excel 2019 aur purane mein `Ctrl + Shift + Enter` (Mac: `Cmd + Shift + Return`) dabayein.
+
+### Example 5 (Real-world): Last 3 months ka total
+
+`B1` header hai, `B2:B6` mein `10, 20, 30, 40, 50`, aage ke cells khaali.
+
+```excel
+OFFSET:          =SUM(OFFSET($B$1, COUNT($B$2:$B$100)-2, 0, 3, 1))
+Non-volatile:    =SUM(INDEX($B$2:$B$100, COUNT($B$2:$B$100)-2):INDEX($B$2:$B$100, COUNT($B$2:$B$100)))
+```
+
+Dono ka result: `120`. Naya month add karte hi total aage khisak jata hai. Data mein beech mein blank nahi hona chahiye, aur kam se kam 3 values honi chahiye.
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#N/A` in `MATCH` | Value nahi mili, extra space, ya number vs text | `TRIM`, `ISNUMBER` se type check karein |
+| Galat result, koi error nahi | `match_type` chhod diya | `0` likhein |
+| Ek row upar/neeche ki value | `INDEX` aur `MATCH` ranges alag row se shuru | Ranges align karein |
+| `#REF!` in `INDEX` | Position range se bahar | Range aur `MATCH` range check karein |
+| `#REF!` in `OFFSET` | Range sheet ke bahar chali gayi | `rows` / `cols` calculation check karein |
+| `#REF!` in `INDIRECT` | Galat text, sheet rename, ya band workbook | Text ko alag cell mein banakar dekhein |
+| `#VALUE!` in `CHOOSE` | `index_num` 1 se kam ya options se zyada | `IFERROR` se pehle input validate karein |
+| `#SPILL!` in `TRANSPOSE` | Output area mein data ya merged cell | Jagah khaali karein |
+| `#NAME?` | Spelling galat, text bina quotes, ya `XMATCH` purane version mein | Version aur quotes check karein |
+| Neeche copy karne par result bigadta hai | Lookup range relative thi | `$A$2:$A$5` use karein |
+| File slow ho gayi | Bahut saare `OFFSET` / `INDIRECT` | `INDEX` ya Excel Tables use karein |
+| Duplicate codes | `MATCH` sirf pehla deta hai | Data unique rakhein, `COUNTIF` se check karein |
+
+**Mixed reference ka example** (lookup formula daayein aur neeche dono taraf copy karna ho):
+
+```excel
+=INDEX($B$2:$D$4, MATCH($F2, $A$2:$A$4, 0), MATCH(G$1, $B$1:$D$1, 0))
+```
+
+`$F2` column lock karta hai, `G$1` row lock karta hai.
+
+## 6. Pro Tips & Best Practices
+
+- **Excel Tables use karein** (`Ctrl + T`, Mac: `Cmd + T`), range apne aap badhti hai:
+
+```excel
+=INDEX(Products[Price], MATCH(G2, Products[Code], 0))
+```
+
+- **`MATCH` ko helper cell mein rakhein** jab ek hi row se kai columns chahiye. Calculation kam hoti hai.
+- **`OFFSET` / `INDIRECT` se pehle `INDEX` sochein.**
+- **`IFNA` use karein**, `IFERROR` nahi, taaki `#REF!` jaisi galtiyan chhup na jayein.
+- **Magic numbers se bachein:** column position `MATCH` ya `COLUMNS` se nikaalein.
+
+## 7. Practice Exercises
+
+Tasks 1 aur 2 mein lesson ka sample data use karein.
+
+### Task 1 (Easy): Positions aur counts
+
+1. `Bottle` product list mein kis position par hai?
+2. 3rd product ka stock kya hai?
+3. `A2:D5` mein kitni rows aur columns hain?
+
+### Task 2 (Medium): Sabse mehenga product
+
+1. Sabse zyada price wale product ka **naam** nikaalein.
+2. Uska **code** nikaalein.
+3. Uske naam par click karke us row par jaane wala link banayein.
+
+### Task 3 (Challenge): Dynamic monthly report
+
+Example 2 wali table use karein. `F2` mein month likha jaye (`Jan`, `Feb`, `Mar`):
+
+1. Us month ka total.
+2. Us month ka top region.
+3. `INDIRECT` ya `OFFSET` ke bina karein.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```excel
+=MATCH("Bottle", B2:B5, 0)
+=INDEX(D2:D5, 3)
+=ROWS(A2:D5)
+=COLUMNS(A2:D5)
+```
+
+Results: `4`, `25`, `4`, `4`
+
+### Solution 2
+
+```excel
+G2 (position): =MATCH(MAX($C$2:$C$5), $C$2:$C$5, 0)
+Naam:          =INDEX($B$2:$B$5, G2)
+Code:          =INDEX($A$2:$A$5, G2)
+Link:          =HYPERLINK("#B" & (G2+1), INDEX($B$2:$B$5, G2))
+```
+
+Results: position `3`, `Bag`, `P-103`, aur `Bag` naam ka link jo `B4` par le jata hai.
+
+### Solution 3
+
+`F2` = `Feb`
+
+```excel
+G2 (total):       =SUM(INDEX($B$2:$D$4, 0, MATCH($F$2, $B$1:$D$1, 0)))
+H2 (top region):  =INDEX($A$2:$A$4, MATCH(MAX(INDEX($B$2:$D$4, 0, MATCH($F$2,$B$1:$D$1,0))), INDEX($B$2:$D$4, 0, MATCH($F$2,$B$1:$D$1,0)), 0))
+```
+
+| Month | Total | Top Region |
+| --- | --- | --- |
+| Feb | 425 | West |
+
+Microsoft 365 mein `LET` se saaf version:
+
+```excel
+=LET(col, INDEX($B$2:$D$4, 0, MATCH($F$2, $B$1:$D$1, 0)), INDEX($A$2:$A$4, MATCH(MAX(col), col, 0)))
+```
+
+Tie hone par pehla region aata hai.

@@ -1,0 +1,488 @@
+{/* Requirements: remark-gfm (tables) aur ek `Callout` component (type: "tip" | "warning" | "note"). */}
+
+# Level 7: Excel Information (IS) Functions
+
+Is lesson mein aap seekhenge ki kisi cell mein **asal mein kya hai** (number, text, blank, error, formula) aur uske hisaab se formula ka behaviour kaise badlein.
+Workplace scenario: imported sheet mein kuch amounts text hain, kuch lookups `#N/A` de rahe hain, aur kisi ne formula ke upar haath se value likh di hai. IS functions yeh sab pakad lete hain.
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye**
+
+- `IF`, `AND`, `OR`
+- `VLOOKUP` / `MATCH` ya `XLOOKUP` ka basic use
+- Relative aur absolute references
+
+**Key terms**
+
+| Term | Matlab |
+| --- | --- |
+| Boolean | `TRUE` ya `FALSE`. Zyaadatar IS functions yahi dete hain |
+| Blank cell | Jisme kuch bhi nahi: na value, na formula |
+| Empty string | `""`. Dikhta blank hai, par blank hota nahi |
+| Error value | `#N/A`, `#VALUE!`, `#REF!`, `#DIV/0!`, `#NUM!`, `#NAME?` waghairah |
+
+**Sabse important rule:** display se type pata nahi chalta. `500` number bhi ho sakta hai aur text bhi.
+
+## 2. Step-by-Step Guide: Data Check Karne ka Workflow
+
+1. **Data ke bagal mein helper column banayein.**
+2. **Sawaal tay karein:**
+
+| Sawaal | Function |
+| --- | --- |
+| Cell khaali hai? | `ISBLANK` |
+| Number hai? Text hai? | `ISNUMBER`, `ISTEXT`, `ISNONTEXT` |
+| Error hai? Kaunsa? | `ISERROR`, `ISERR`, `ISNA` |
+| Formula hai ya typed value? | `ISFORMULA` |
+| Even ya odd? | `ISEVEN`, `ISODD` |
+| Type code chahiye? | `TYPE` |
+| Cell ya system ki jaankari? | `CELL`, `INFO` |
+
+3. **IS formula likhein**, jaise `=ISNUMBER(B2)`, aur neeche fill karein.
+4. **Filter lagayein** (`Ctrl + Shift + L`, Mac: `Cmd + Shift + F`) aur problem rows dekhein.
+5. **`IF` ke saath action jodein:** message dikhana, value badalna, ya row flag karna.
+6. **Highlight karna ho** to data select karein, phir **Home > Conditional Formatting > New Rule > Use a formula to determine which cells to format**.
+
+**Kaam ke shortcuts**
+
+| Kaam | Windows | Mac |
+| --- | --- | --- |
+| Formulas dikhana / chhupana | ``Ctrl + ` `` | ``Control + ` `` |
+| Go To dialog (Special se Blanks, Errors select) | `F5` ya `Ctrl + G` | `F5` ya `Control + G` |
+| Recalculate | `F9` | `Fn + F9` |
+
+## 3. Syntax aur Function Breakdown
+
+Square brackets `[ ]` wale arguments optional hain.
+
+### 3.1 IS functions ka common pattern
+
+```excel
+=ISBLANK(value)
+=ISNUMBER(value)
+=ISTEXT(value)
+=ISNONTEXT(value)
+=ISLOGICAL(value)
+=ISERROR(value)
+=ISERR(value)
+=ISNA(value)
+```
+
+Har ek ka ek hi **required** argument hai: `value` (cell, constant ya formula). Result `TRUE` ya `FALSE`. Yeh value ko convert nahi karte: `=ISNUMBER("5")` ka result `FALSE` hai.
+
+| `A2` mein kya hai | `ISBLANK` | `ISNUMBER` | `ISTEXT` | `ISNONTEXT` | `ISLOGICAL` | `ISERROR` |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kuch nahi | TRUE | FALSE | FALSE | TRUE | FALSE | FALSE |
+| `500` | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE |
+| `'500` (text) | FALSE | FALSE | TRUE | FALSE | FALSE | FALSE |
+| `=""` | FALSE | FALSE | TRUE | FALSE | FALSE | FALSE |
+| Date | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE |
+| `TRUE` | FALSE | FALSE | FALSE | TRUE | TRUE | FALSE |
+| `#N/A` | FALSE | FALSE | FALSE | TRUE | FALSE | TRUE |
+
+<Callout type="warning">
+
+`=""` wala cell `ISBLANK` ke liye blank **nahi** hai. "Dikhne mein khaali" check karna ho to `=A2=""` ya `=LEN(TRIM(A2))=0` use karein.
+
+</Callout>
+
+### 3.2 ISERROR vs ISERR vs ISNA
+
+| Value | `ISERROR` | `ISERR` | `ISNA` |
+| --- | --- | --- | --- |
+| `#N/A` | TRUE | FALSE | TRUE |
+| `#DIV/0!`, `#VALUE!`, `#REF!` waghairah | TRUE | TRUE | FALSE |
+| Normal value | FALSE | FALSE | FALSE |
+
+- `ISNA`: sirf "lookup mein nahi mila" handle karna ho.
+- `ISERR`: `#N/A` ko chhod kar baaki errors.
+- `ISERROR`: sab kuch.
+
+`IF` ke saath shortcuts:
+
+```excel
+=IFNA(VLOOKUP(A2, $F$2:$G$10, 2, FALSE), "Not found")
+=IFERROR(A2/B2, 0)
+```
+
+### 3.3 NA: Jaan-bujhkar #N/A banana
+
+```excel
+=NA()
+```
+
+Koi argument nahi. Matlab: "data abhi available nahi". Line chart mein yeh missing month ko `0` par girne se bachata hai:
+
+```excel
+=IF(B2="", NA(), B2)
+```
+
+### 3.4 ISEVEN aur ISODD
+
+```excel
+=ISEVEN(number)
+=ISODD(number)
+```
+
+| Formula | Result |
+| --- | --- |
+| `=ISEVEN(8)` | TRUE |
+| `=ISODD(-3)` | TRUE |
+| `=ISEVEN(2.9)` | TRUE (decimal part hata diya jata hai) |
+| `=ISEVEN("abc")` | `#VALUE!` |
+
+Alternate rows highlight karne ka Conditional Formatting rule:
+
+```excel
+=ISEVEN(ROW())
+```
+
+### 3.5 ISFORMULA aur ISREF
+
+```excel
+=ISFORMULA(reference)
+=ISREF(value)
+```
+
+`ISFORMULA` batata hai ki cell mein formula likha hai ya nahi (Excel 2013+). `ISREF` batata hai ki argument ek valid reference hai ya nahi.
+
+| Formula | Result |
+| --- | --- |
+| `=ISFORMULA(C2)` jab `C2` = `=A2*B2` | TRUE |
+| `=ISFORMULA(C2)` jab `C2` = `500` | FALSE |
+| `=ISREF(A1)` | TRUE |
+| `=ISREF("A1")` | FALSE (yeh sirf text hai) |
+| `=ISREF(INDIRECT("Jan!A1"))` | `Jan` sheet ho to TRUE, warna FALSE |
+
+### 3.6 N: Value ko number mein badalna
+
+```excel
+=N(value)
+```
+
+| Input | `N` ka result |
+| --- | --- |
+| Number | Wahi number |
+| Date | Serial number |
+| `TRUE` / `FALSE` | `1` / `0` |
+| Text (`"500"` bhi) | `0` |
+| Error | Wahi error |
+
+`N` text ko number mein convert **nahi** karta. Uske liye `VALUE` use karein.
+
+Ek purana trick, formula ke andar note rakhna:
+
+```excel
+=B2*C2 + N("Rate GST ke bina hai")
+```
+
+### 3.7 TYPE: Value ka type code
+
+```excel
+=TYPE(value)
+```
+
+| Result | Type |
+| --- | --- |
+| `1` | Number (blank cell bhi) |
+| `2` | Text |
+| `4` | Logical |
+| `16` | Error |
+| `64` | Array |
+| `128` | Compound data (Microsoft 365 data types) |
+
+`TYPE` formula ke **result** ka type batata hai, yeh nahi ki cell mein formula hai. Uske liye `ISFORMULA`.
+
+### 3.8 CELL: Cell ki jaankari
+
+```excel
+=CELL(info_type, [reference])
+```
+
+| Argument | Required? | Matlab |
+| --- | --- | --- |
+| `info_type` | Haan | Kaunsi jaankari chahiye (quotes mein) |
+| `reference` | Nahi | Kis cell ki. **Hamesha dein** |
+
+| info_type | Kya deta hai | Excel for the web |
+| --- | --- | --- |
+| `"address"` | `$B$5` jaisa address | Haan |
+| `"row"` / `"col"` | Row / column number | Haan |
+| `"contents"` | Upper-left cell ki value | Haan |
+| `"type"` | `"b"` blank, `"l"` text, `"v"` baaki sab | Haan |
+| `"filename"` | Full path + sheet name. File save na ho to `""` | Nahi |
+| `"format"` | Format code | Nahi |
+| `"color"` | Negative values color mein hon to `1`, warna `0` | Nahi |
+| `"parentheses"` | Positive ya sab values brackets mein hon to `1` | Nahi |
+| `"prefix"` | Alignment prefix: `'` left, `"` right, `^` center | Nahi |
+| `"protect"` | `1` locked, `0` unlocked | Nahi |
+| `"width"` | 2 values: width, aur default width hai ya nahi (spill hota hai) | Nahi |
+
+**Common format codes:** `G` General, `F2` = `0.00`, `,2` = `#,##0.00`, `P0` = `0%`, `D1` = `dd-mmm-yy`.
+
+**Current sheet ka naam** (Microsoft 365, saved file):
+
+```excel
+=TEXTAFTER(CELL("filename", A1), "]")
+```
+
+<Callout type="warning">
+
+`reference` na dein to result us cell par depend karta hai jo recalculation ke waqt selected ho, jo unreliable hai. Format badalne ke baad `CELL` ko update karne ke liye `F9` dabayein.
+
+</Callout>
+
+### 3.9 INFO: System ki jaankari
+
+```excel
+=INFO(type_text)
+```
+
+| type_text | Kya deta hai |
+| --- | --- |
+| `"system"` | `pcdos` (Windows) ya `mac` |
+| `"osversion"` | Operating system version |
+| `"release"` | Excel version |
+| `"recalc"` | `Automatic` ya `Manual` |
+| `"numfile"` | Open workbooks ki worksheets ki ginti |
+| `"directory"` | Current default folder ka path |
+| `"origin"` | Window ka top-left visible cell, `$A:` prefix ke saath |
+
+`INFO` Excel for the web mein available nahi hai. `"memavail"`, `"memused"`, `"totmem"` ab supported nahi (`#N/A`).
+
+<Callout type="note">
+
+`CELL("filename")` aur `INFO("directory")` folder path dikhate hain, jisme aksar username hota hai. Client ko file bhejne se pehle check karein.
+
+</Callout>
+
+### 3.10 Excel formula kaise evaluate karta hai
+
+`A2` = `INV-204`
+
+```excel
+=IF(ISNUMBER(SEARCH("inv", A2)), "Invoice", "Other")
+```
+
+| Step | Kya hua | Result |
+| --- | --- | --- |
+| 1 | `SEARCH("inv", A2)` | `1` (na milta to `#VALUE!`) |
+| 2 | `ISNUMBER(1)` | `TRUE` |
+| 3 | `IF(TRUE, ...)` | `Invoice` |
+
+## 4. Realistic Worked Examples
+
+### Example 1 (Basic): Imported amounts check karna
+
+| Row | A: Name | B: Amount | C: Status |
+| --- | --- | --- | --- |
+| 2 | Neha | 5000 | OK |
+| 3 | Arjun | `'4500` (text) | Text, fix karein |
+| 4 | Sara | (blank) | Missing |
+| 5 | Vikram | `#N/A` | Error |
+
+```excel
+C2: =IF(ISERROR(B2), "Error", IF(ISBLANK(B2), "Missing", IF(ISNUMBER(B2), "OK", "Text, fix karein")))
+```
+
+Error check sabse pehle rakhein, taaki baad wale checks tak error na pahunche.
+
+Valid amounts ki ginti:
+
+```excel
+=SUMPRODUCT(--ISNUMBER(B2:B5))
+```
+
+Result: `1`. `--` `TRUE`/`FALSE` ko `1`/`0` banata hai.
+
+### Example 2 (Real-world): Order sheet mein missing product codes
+
+**Price list**
+
+| Row | F: Code | G: Price |
+| --- | --- | --- |
+| 2 | P-101 | 500 |
+| 3 | P-102 | 750 |
+
+**Orders**
+
+| Row | A: Code | B: Qty | C: Amount |
+| --- | --- | --- | --- |
+| 2 | P-101 | 2 | 1000 |
+| 3 | P-999 | 1 | Code not found |
+
+```excel
+C2: =IF(ISNA(MATCH(A2, $F$2:$F$3, 0)), "Code not found", B2 * VLOOKUP(A2, $F$2:$G$3, 2, FALSE))
+```
+
+`IFERROR` yahan `Qty` mein galat data wala `#VALUE!` bhi "not found" bana deta. `ISNA` asli problem dikhne deta hai.
+
+### Example 3 (Real-world): Audit, hardcoded values pakadna
+
+`D` column mein har cell `=B*C` hona chahiye.
+
+| Row | B: Qty | C: Rate | D: Amount | E: Audit |
+| --- | --- | --- | --- | --- |
+| 2 | 10 | 50 | 500 (formula) | OK |
+| 3 | 4 | 200 | 750 (typed) | Hardcoded |
+| 4 | 3 | 100 | 300 (formula) | OK |
+
+```excel
+E2: =IF(ISFORMULA(D2), "OK", "Hardcoded")
+```
+
+Highlight karne ke liye `D2:D4` select karke Conditional Formatting rule:
+
+```excel
+=NOT(ISFORMULA(D2))
+```
+
+### Example 4 (Real-world): Sales chart mein missing months
+
+| A: Month | B: Actual | C: Chart Value |
+| --- | --- | --- |
+| Oct | 82000 | 82000 |
+| Nov | 91000 | 91000 |
+| Dec | (blank) | `#N/A` |
+
+```excel
+C2: =IF(ISBLANK(B2), NA(), B2)
+```
+
+Line chart `C` column se banayein: Dec `0` par nahi girega.
+
+`#N/A` wale column ka total nikalne ke liye:
+
+```excel
+=SUMIF(C2:C4, "<>#N/A")
+```
+
+Result: `173000`
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `ISBLANK` `FALSE` deta hai, cell khaali dikhta hai | Cell mein `""`, space ya formula hai | `=LEN(TRIM(A2))=0` |
+| `ISNUMBER` `FALSE`, value number dikhti hai | Number text ke roop mein stored hai | `VALUE`, ya **Data > Text to Columns > Finish** |
+| `=ISBLANK(A2:A5)` se `#SPILL!` | Range dene par array result aata hai | Har row ka formula likhein, ya `=COUNTBLANK(A2:A5)` |
+| `#VALUE!` in `ISEVEN` / `ISODD` | Argument number nahi hai | Pehle `ISNUMBER` check karein |
+| `#N/A` `IS` check ke baad bhi aata hai | `ISERR` use kiya, jo `#N/A` pakadta nahi | `ISNA` ya `ISERROR` |
+| `#REF!` | Referenced row, column ya sheet delete ho gayi | Formula theek karein. `IFERROR` se chhupayein mat |
+| `#NAME?` | Spelling galat ya quotes missing | `CELL("row", A1)` mein quotes dein |
+| `SUM` poora `#N/A` ho gaya | Range mein `NA()` wali value hai | `SUMIF` ya `AGGREGATE(9, 6, range)` |
+| Highlight galat rows par | Rule mein `$D$2` absolute likh diya | Active cell ke hisaab se relative `D2` likhein |
+| `CELL` ka result purana hai | Format change se recalculation nahi hota | `F9` |
+
+**`ISNUMBER` aur `IF` ka common mix-up:**
+
+```excel
+Galat: =IF(SEARCH("urgent", A2), "Yes", "No")             (na mile to #VALUE!)
+Sahi:  =IF(ISNUMBER(SEARCH("urgent", A2)), "Yes", "No")
+```
+
+## 6. Pro Tips & Best Practices
+
+- **Sabse specific check use karein.** `ISNA` / `IFNA`, `IFERROR` se behtar hai jab sirf lookup miss handle karna ho.
+- **`XLOOKUP` ho to** uska `if_not_found` argument use karein:
+
+```excel
+=XLOOKUP(A2, $F$2:$F$3, $G$2:$G$3, "Code not found")
+```
+
+- **Entry ke waqt hi rokein:** **Data > Data Validation > Allow: Custom**, formula `=ISNUMBER(B2)`.
+- **`LET` se repeat calculation hatayein** (Microsoft 365 / 2021+):
+
+```excel
+=LET(r, A2/B2, IF(ISERROR(r), "Check input", r))
+```
+
+- **`CELL` aur `INFO` shared dashboards mein kam use karein**, web aur desktop par behaviour alag hai.
+
+## 7. Practice Exercises
+
+### Task 1 (Easy): Type label
+
+Column `A` mein yeh values hain. Column `B` mein `Blank`, `Number`, `Text`, `Logical` ya `Error` likhein.
+
+| Row | A |
+| --- | --- |
+| 2 | 42 |
+| 3 | Hello |
+| 4 | TRUE |
+| 5 | `=1/0` |
+| 6 | (blank) |
+
+### Task 2 (Medium): Marks sheet
+
+| Row | A: Student | B: Marks |
+| --- | --- | --- |
+| 2 | Aditi | 72 |
+| 3 | Karan | (blank) |
+| 4 | Meera | AB |
+| 5 | Rohit | 31 |
+
+Column `C` mein result dikhayein: blank ho to `Not entered`, text ho to `Absent`, 40 ya zyada par `Pass`, warna `Fail`. Valid marks wale students ki ginti bhi nikaalein.
+
+### Task 3 (Challenge): Model audit
+
+| Row | A: Item | B: Revenue | C: Units | D: Price per Unit |
+| --- | --- | --- | --- | --- |
+| 2 | Pen | 1000 | 50 | `=B2/C2` |
+| 3 | File | 900 | 0 | `=B3/C3` |
+| 4 | Bag | 2400 | 8 | `280` (typed) |
+
+1. Column `E` mein `Error`, `Hardcoded` ya `OK` flag lagayein.
+2. Errors ko chhod kar `D` ka total nikaalein.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```excel
+B2: =IF(ISBLANK(A2), "Blank", SWITCH(TYPE(A2), 1, "Number", 2, "Text", 4, "Logical", 16, "Error", "Other"))
+```
+
+| Value | Label |
+| --- | --- |
+| 42 | Number |
+| Hello | Text |
+| TRUE | Logical |
+| `#DIV/0!` | Error |
+| (blank) | Blank |
+
+`ISBLANK` pehle zaroori hai, warna blank ko `TYPE` `Number` bolega. `SWITCH` ke liye Excel 2019+ ya Microsoft 365 chahiye.
+
+### Solution 2
+
+```excel
+C2: =IF(ISBLANK(B2), "Not entered", IF(ISTEXT(B2), "Absent", IF(B2>=40, "Pass", "Fail")))
+Count: =SUMPRODUCT(--ISNUMBER(B2:B5))
+```
+
+| Student | Result |
+| --- | --- |
+| Aditi | Pass |
+| Karan | Not entered |
+| Meera | Absent |
+| Rohit | Fail |
+
+Valid marks: `2`
+
+### Solution 3
+
+```excel
+E2: =IF(ISERROR(D2), "Error", IF(ISFORMULA(D2), "OK", "Hardcoded"))
+Total: =AGGREGATE(9, 6, D2:D4)
+```
+
+| Item | D | Flag |
+| --- | --- | --- |
+| Pen | 20 | OK |
+| File | `#DIV/0!` | Error |
+| Bag | 280 | Hardcoded |
+
+Total: `300`. `AGGREGATE` mein `9` = SUM, `6` = errors ignore.

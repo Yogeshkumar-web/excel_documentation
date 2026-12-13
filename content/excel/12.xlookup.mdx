@@ -1,0 +1,347 @@
+---
+title: "Level 10.3: XLOOKUP - Modern Lookup ki Poori Guide"
+description: "XLOOKUP ka syntax, if_not_found, match_mode, search_mode, left lookup, multi-column return, two-criteria aur two-way lookup."
+level: 10
+lesson: 3
+---
+
+{/* NOTE: Is lesson me <Callout type="tip | warning | note"> component use hua hai. Apne MDX setup me `Callout` ko components map me define/import karein. */}
+
+# Level 10.3: XLOOKUP - Modern Lookup ki Poori Guide
+
+`XLOOKUP` VLOOKUP aur HLOOKUP ka modern replacement hai. Yeh left side me bhi dhundh sakta hai, "not found" message khud de sakta hai, last match nikaal sakta hai, aur column index ginne ki zaroorat nahi padti.
+
+**Real-world scenario:** Aapko batana hai ki Amit ka **latest** Laptop order kitne ka tha, jabki uske kai Laptop orders hain. VLOOKUP pehla match dega. XLOOKUP me `search_mode = -1` se **last** match mil jata hai.
+
+**Series:** 10.1 VLOOKUP → 10.2 HLOOKUP → `10.3 XLOOKUP` → 10.4 Pivot Table
+
+<Callout type="note">
+`XLOOKUP` **Microsoft 365 aur Excel 2021+** me available hai. Excel 2016/2019 me `#NAME?` aayega. Wahan `INDEX` + `MATCH` use karein.
+</Callout>
+
+---
+
+## 1. Prerequisites & Key Concepts
+
+- Lesson 10.1 aur 10.2 (VLOOKUP/HLOOKUP) ki samajh
+- Dynamic arrays ka concept: ek formula ka result multiple cells me **spill** hona (Level 9 dekhein)
+
+| Term | Matlab |
+| --- | --- |
+| Lookup array | Woh single row ya column jisme value dhundhi jati hai |
+| Return array | Woh row/column (ya multiple columns) jisse result aata hai |
+| Match mode | Exact, nearest smaller/larger, ya wildcard |
+| Search mode | Kis direction/tareeke se dhundhna hai (upar se, neeche se, binary) |
+| Spill | Ek formula ka result kai cells me failna |
+
+---
+
+## 2. Step-by-Step Guide (How It Works)
+
+### 2.0 Sample Data
+
+**`Products` (`A1:D6`):**
+
+| ProductID | Name | Category | Price |
+| --- | --- | --- | --- |
+| P101 | Laptop | Electronics | 50000 |
+| P102 | Mouse | Accessories | 500 |
+| P103 | Monitor | Electronics | 12000 |
+| P104 | Keyboard | Accessories | 1500 |
+| P105 | Headset | Accessories | 2500 |
+
+### 2.1 Basic Exact Lookup
+
+Goal: `P104` ka Price.
+
+1. Cell me `=XLOOKUP(` type karein.
+2. **Lookup value:** `"P104"` ya cell reference, `,`
+3. **Lookup array:** ID column `$A$2:$A$6`, `,`
+4. **Return array:** Price column `$D$2:$D$6`, `,`
+5. **If not found:** `"Not Found"`, `)` aur `Enter`.
+
+```excel
+=XLOOKUP("P104", $A$2:$A$6, $D$2:$D$6, "Not Found")
+```
+
+**Output: 1500.** `P106` ke liye **Not Found** (error ki jagah).
+
+Dhyan dein: `XLOOKUP` me `col_index_num` nahi hota, aap seedha **return column** select karte hain. Column insert/delete se formula nahi tootta.
+
+### 2.2 Left-Side Lookup
+
+Name se ID nikaalna (ID table me Name ke **left** me hai, jo VLOOKUP nahi kar sakta):
+
+```excel
+=XLOOKUP("Monitor", $B$2:$B$6, $A$2:$A$6, "Not Found")
+```
+
+**Output: P103.**
+
+### 2.3 Multiple Columns ek saath (Spill)
+
+Return array me ek se zyada columns dene par result spill hota hai:
+
+```excel
+=XLOOKUP("P103", $A$2:$A$6, $B$2:$D$6, "Not Found")
+```
+
+**Output (3 cells me spill):** `Monitor`, `Electronics`, `12000`.
+
+<Callout type="warning">
+Spill range ke aage ke cells khali hone chahiye, warna `#SPILL!` aata hai.
+</Callout>
+
+### 2.4 Approximate Match (Sorted data ki zaroorat nahi)
+
+**Grade table (`F2:G6`):**
+
+| Marks | Grade |
+| --- | --- |
+| 0 | F |
+| 40 | D |
+| 60 | C |
+| 75 | B |
+| 90 | A |
+
+```excel
+=XLOOKUP(82, $F$2:$F$6, $G$2:$G$6, "NA", -1)
+```
+
+`match_mode = -1` ka matlab: exact match, nahi mila to **next smaller**. **Output: B.**
+
+Marks `74` → **C**, `90` → **A**, `39` → **F**. VLOOKUP ki tarah table sorted hona zaroori nahi.
+
+### 2.5 Wildcard Match
+
+```excel
+=XLOOKUP("Key*", $B$2:$B$6, $D$2:$D$6, "None", 2)
+```
+
+`match_mode = 2` wildcard on karta hai. **Output: 1500** (Keyboard ki price).
+
+### 2.6 Last Match (Latest entry)
+
+`search_mode = -1` neeche se upar dhundta hai. Iska example Section 4 me hai.
+
+---
+
+## 3. Syntax, Formulas, or Feature Breakdown
+
+```excel
+=XLOOKUP(lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode])
+```
+
+| Argument | Required? | Explanation |
+| --- | --- | --- |
+| `lookup_value` | Required | Dhundhi jane wali value |
+| `lookup_array` | Required | Single row ya single column jisme dhundhna hai |
+| `return_array` | Required | Jahan se result aayega. Size me lookup_array jitni rows (ya columns) honi chahiye |
+| `if_not_found` | Optional | Match na mile to kya dikhana hai (error ki jagah) |
+| `match_mode` | Optional (default `0`) | Neeche table dekhein |
+| `search_mode` | Optional (default `1`) | Neeche table dekhein |
+
+**`match_mode` values:**
+
+| Value | Matlab |
+| --- | --- |
+| `0` | Exact match (default) |
+| `-1` | Exact, nahi mila to next **smaller** |
+| `1` | Exact, nahi mila to next **larger** |
+| `2` | Wildcard (`*`, `?`) |
+
+**`search_mode` values:**
+
+| Value | Matlab |
+| --- | --- |
+| `1` | Pehle item se last tak (default) |
+| `-1` | **Last item se pehle tak** (latest match) |
+| `2` | Binary search, ascending sorted data (tez, bade data par) |
+| `-2` | Binary search, descending sorted data |
+
+**Comparison:**
+
+| Feature | VLOOKUP | HLOOKUP | INDEX/MATCH | XLOOKUP |
+| --- | --- | --- | --- | --- |
+| Left lookup | Nahi | Nahi | Haan | Haan |
+| Vertical + Horizontal | Sirf vertical | Sirf horizontal | Dono (alag setup) | Dono |
+| Default match | Approximate (risky) | Approximate (risky) | Exact (0 dena padta) | **Exact** |
+| Built-in not-found | Nahi | Nahi | Nahi | Haan |
+| Column index | Zaroori | Zaroori | Nahi | Nahi |
+| Last match | Nahi | Nahi | Mushkil | Haan (`-1`) |
+| Excel 2016/2019 | Haan | Haan | Haan | **Nahi** |
+
+---
+
+## 4. Realistic Worked Examples (Sample Data + Expected Output)
+
+### Example 1: Orders me Price aur Name laana (VLOOKUP replacement)
+
+| OrderID | ProductID | Qty |
+| --- | --- | --- |
+| 1001 | P103 | 3 |
+| 1002 | P101 | 2 |
+| 1003 | P106 | 1 |
+
+Name (`D2`), Price (`E2`), Amount (`F2`):
+
+```excel
+D2: =XLOOKUP(B2, Products!$A$2:$A$6, Products!$B$2:$B$6, "Unknown")
+E2: =XLOOKUP(B2, Products!$A$2:$A$6, Products!$D$2:$D$6, 0)
+F2: =C2*E2
+```
+
+| OrderID | ProductID | Qty | Name | Price | Amount |
+| --- | --- | --- | --- | --- | --- |
+| 1001 | P103 | 3 | Monitor | 12000 | 36000 |
+| 1002 | P101 | 2 | Laptop | 50000 | 100000 |
+| 1003 | P106 | 1 | Unknown | 0 | 0 |
+
+---
+
+### Example 2: Do Conditions se Lookup + Latest Match
+
+**Data (`A1:D7`):**
+
+| OrderID | Rep | Product | Amount |
+| --- | --- | --- | --- |
+| 1001 | Amit | Laptop | 100000 |
+| 1002 | Neha | Mouse | 5000 |
+| 1003 | Ravi | Monitor | 36000 |
+| 1005 | Neha | Laptop | 50000 |
+| 1006 | Amit | Mouse | 10000 |
+| 1010 | Amit | Laptop | 50000 |
+
+**Do conditions (Rep = Amit AND Product = Laptop):**
+
+```excel
+=XLOOKUP(1, (B2:B7="Amit") * (C2:C7="Laptop"), D2:D7, "None")
+```
+
+**Kaise chalta hai:**
+
+1. `(B2:B7="Amit")` → `TRUE/FALSE` array. `(C2:C7="Laptop")` → doosra `TRUE/FALSE` array.
+2. Dono ko multiply karne par sirf jahan dono `TRUE` hon wahan `1`, baaki `0`.
+3. `XLOOKUP` is array me `1` dhundta hai, pehla match row 1001 hai, to **100000**.
+
+**Latest (last) match chahiye:**
+
+```excel
+=XLOOKUP(1, (B2:B7="Amit") * (C2:C7="Laptop"), D2:D7, "None", 0, -1)
+```
+
+**Output: 50000** (order 1010, jo list me last hai).
+
+---
+
+### Example 3: Two-Way Lookup (Row aur Column dono se)
+
+**Monthly sales matrix (`A1:D4`):**
+
+| Month | Laptop | Mouse | Monitor |
+| --- | --- | --- | --- |
+| Jan | 10 | 100 | 8 |
+| Feb | 12 | 120 | 6 |
+| Mar | 9 | 90 | 10 |
+
+```excel
+=XLOOKUP("Feb", $A$2:$A$4, XLOOKUP("Mouse", $B$1:$D$1, $B$2:$D$4))
+```
+
+**Evaluation:**
+
+1. Andar wala `XLOOKUP("Mouse", B1:D1, B2:D4)` header me `Mouse` dhundta hai aur uski poori column return karta hai: `100, 120, 90`.
+2. Bahar wala `XLOOKUP("Feb", A2:A4, ...)` months me `Feb` ki position (2nd) dhundh kar us column array se 2nd value uthata hai.
+
+**Output: 120.** `"Mar"` aur `"Monitor"` dene par **10**.
+
+---
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#NAME?` | Purana Excel (2016/2019) ya spelling galat | Microsoft 365/2021+ use karein, ya `INDEX/MATCH` |
+| `#N/A` | Match nahi mila aur `if_not_found` nahi diya | `if_not_found` argument dein; spelling/spaces check karein |
+| `#VALUE!` | `lookup_array` aur `return_array` ki size mismatch (jaise `A2:A6` aur `D2:D5`) | Dono me barabar rows/columns |
+| `#VALUE!` | `lookup_array` 2D range hai | Sirf ek row ya ek column dein |
+| `#SPILL!` | Spill range me data hai, ya Table ke andar formula | Blocking cells clear karein; formula Table ke bahar rakhein |
+| Galat approximate result | `match_mode` galat (`-1` vs `1`) | `-1` = next smaller (grades/slabs), `1` = next larger |
+| Text vs number mismatch | `101` vs `"101"` | `VALUE()` ya `&""` se same type karein |
+| Hidden spaces | Trailing spaces | `TRIM()` |
+| Ranges shift ho gayi | Absolute reference nahi | `$A$2:$A$6` ya Table reference |
+| Two-criteria me `#N/A` | Array multiplication me `*` ki jagah `,` ya `&` use ho gaya | AND ke liye `*`, OR ke liye `+` |
+
+---
+
+## 6. Pro Tips & Best Practices
+
+- **Naye kaam ke liye default `XLOOKUP`** (agar team ka Excel version support karta hai). Purani sheets me VLOOKUP badalne ki jaldi nahi, jab tak woh toot na rahi ho.
+- **Table references use karein:** `=XLOOKUP([@ProductID], tblProducts[ProductID], tblProducts[Price], 0)` padhne me saaf aur auto-expand hota hai.
+- **`if_not_found` me meaningful text ya `0`** dein, lekin dhyan rahe `0` dikhane se missing data chhup sakta hai.
+- **Latest entry nikaalne ke liye `search_mode = -1`** (jaise latest price/rate entry).
+- **Bade data par** sorted lookup column ke saath `search_mode = 2` binary search tez hota hai.
+- **Multiple results chahiye** (sirf ek nahi) to `FILTER()` use karein (Level 9).
+- **Compatibility:** file kisi aise user ko bhejni ho jiske paas purana Excel hai to `INDEX/MATCH` safer hai.
+
+---
+
+## 7. Practice Exercises (With Solutions)
+
+### Exercise 1 (Easy)
+
+`Products` table me `P104` aur `P106` ki price nikaaliye. `P106` ke liye `Not Found` dikhana hai.
+
+### Exercise 2 (Medium)
+
+Employee table:
+
+| EmpID | Name | Dept |
+| --- | --- | --- |
+| E01 | Amit | Sales |
+| E02 | Neha | HR |
+| E03 | Ravi | IT |
+| E04 | Priya | Sales |
+
+1. Name `Ravi` se **EmpID** nikaaliye.
+2. Wildcard se `Pri*` ka **EmpID** nikaaliye.
+
+### Exercise 3 (Challenge)
+
+Example 2 ke data se **Neha ka Laptop order amount** nikaaliye, aur Example 3 ke matrix se **Mar** ke **Monitor** sales.
+
+---
+
+## Solutions
+
+### Solution 1
+
+```excel
+=XLOOKUP("P104", $A$2:$A$6, $D$2:$D$6, "Not Found")
+=XLOOKUP("P106", $A$2:$A$6, $D$2:$D$6, "Not Found")
+```
+
+Results: **1500** aur **Not Found**.
+
+### Solution 2
+
+1. `=XLOOKUP("Ravi", $B$2:$B$5, $A$2:$A$5, "None")` → **E03**
+2. `=XLOOKUP("Pri*", $B$2:$B$5, $A$2:$A$5, "None", 2)` → **E04**
+
+### Solution 3
+
+```excel
+=XLOOKUP(1, (B2:B7="Neha") * (C2:C7="Laptop"), D2:D7, "None")
+```
+
+Result: **50000** (order 1005).
+
+```excel
+=XLOOKUP("Mar", $A$2:$A$4, XLOOKUP("Monitor", $B$1:$D$1, $B$2:$D$4))
+```
+
+Result: **10**.
+
+---
+
+**Agla lesson:** `10.4 Pivot Table`, jo formulas ke bina bade data ka summary banata hai.

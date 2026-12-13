@@ -1,0 +1,622 @@
+---
+title: "Power Query: What It Is, What It Solves, How It Works, and Its Place in the AI Era"
+description: "A practical guide to Power Query in Excel: the problems it solves, how to use it step by step, worked examples, M basics, and how AI tools (Copilot, Python, dynamic arrays) relate to it."
+level: 11
+---
+
+{/* NOTE: This lesson uses <Callout type="tip | warning | note">. Define or import `Callout` in your MDX components map. */}
+
+# Power Query: What It Is, What It Solves, How It Works, and Its Place in the AI Era
+
+Power Query is Excel's built-in **data preparation engine**. You tell it once how to get data and how to clean it, and it replays those steps every time you click **Refresh**. By the end of this lesson you will know what problems it solves, how to build queries step by step, how to read its M code, and where AI tools fit in (and where they do not).
+
+**Real-world scenario:** Every month finance sends five CSV exports with junk header rows, text-formatted numbers, inconsistent casing, and duplicates. Cleaning them by hand takes two hours and differs slightly each time. With Power Query you build the cleanup once, drop next month's files in a folder, and press **Refresh**.
+
+<Callout type="note">
+Power Query is available in Excel for Microsoft 365, Excel 2016 and later on Windows (under **Data > Get & Transform Data**). Excel for Mac and Excel for the web support Power Query too, but some connectors and editor features differ. Windows has the fullest feature set.
+</Callout>
+
+---
+
+## 1. Prerequisites & Key Concepts
+
+**Helpful to know beforehand:**
+
+- Excel Tables (`Ctrl + T`) and basic formulas (`SUM`, `IF`, `VLOOKUP`/`XLOOKUP`)
+- Data types in Excel: text, number, date
+- Comfort with CSV files and Excel sheets as data sources
+
+| Term | Meaning |
+| --- | --- |
+| Query | A saved recipe: a source plus an ordered list of transformation steps |
+| Power Query Editor | The window where you build and edit queries |
+| Applied Steps | The ordered list of transformations on the right of the editor; each is one step |
+| M language | The formula language Power Query writes behind the scenes (`Table.Skip`, `Text.Trim`, ...) |
+| ETL | **E**xtract (get data), **T**ransform (clean/reshape), **L**oad (put results somewhere) |
+| Refresh | Re-running the whole query against the current source data |
+| Load destination | Where results go: a worksheet Table, Connection only, a PivotTable, or the Data Model |
+| Query folding | Power Query pushing work back to the source database (for example SQL) instead of doing it locally |
+| Unpivot | Turning many columns (Jan, Feb, Mar) into rows (Month, Value) |
+
+---
+
+## 2. What Power Query Is, What Problem It Solves, and Why It Is Needed
+
+### 2.1 What it is
+
+Power Query is a **no-code / low-code ETL tool** inside Excel (the same engine also powers Power BI, and Dataflows Gen2 in Microsoft Fabric). Every click you make is recorded as a step. The original source data is **never modified**; Power Query reads it, transforms a copy, and loads the result.
+
+```text
+Source (CSV, Excel, Folder, Web, SQL...)  →  Transform (Applied Steps)  →  Load (Table / Pivot / Data Model)
+                                                     ↑
+                                      Refresh replays all steps on new data
+```
+
+### 2.2 Problems it solves
+
+| Everyday problem | How Power Query solves it |
+| --- | --- |
+| Same cleanup every week or month | Steps are recorded once; **Refresh** repeats them |
+| Junk rows, merged headers, stray spaces | `Remove Top Rows`, `Use First Row as Headers`, `Trim`, `Clean` |
+| Numbers stored as text, mixed date formats | `Change Type` (with locale if needed) |
+| Duplicate rows | `Remove Duplicates` (`Table.Distinct`) |
+| Data in 12 monthly files | `From Folder > Combine`: all files stacked into one table |
+| Data spread across sheets or tables | `Append Queries` (stack) or `Merge Queries` (join) |
+| `VLOOKUP` over 100,000+ rows is slow and fragile | `Merge Queries` joins tables like a database |
+| Wide reports (Jan, Feb, Mar as columns) cannot be pivoted | `Unpivot Columns` makes them tidy rows |
+| Formula-based cleanup is hard to audit | Applied Steps show exactly what happened, in order |
+| Excel's row limit (1,048,576 per sheet) | Load to the **Data Model** instead of a sheet |
+| Pulling data from the web, JSON, PDF, SharePoint, databases | Built-in connectors in **Data > Get Data** |
+
+### 2.3 Why it is needed
+
+1. **Repeatability:** manual cleaning is not repeatable; a query is.
+2. **Accuracy:** a human doing 40 steps by hand will occasionally skip one. A query never does.
+3. **Auditability:** a reviewer can open Applied Steps and see every change from raw to final.
+4. **Scale:** it handles file counts and row counts that make formulas crawl.
+5. **Separation of concerns:** raw data, cleaning logic, and reports live in separate layers, so changing one does not break the others.
+6. **Transferable skill:** the same editor and M language appear in Power BI and Microsoft Fabric.
+
+<Callout type="tip">
+Rule of thumb: if you will do the same cleanup **more than twice**, build it in Power Query.
+</Callout>
+
+---
+
+## 3. Step-by-Step Guide (How It Works)
+
+### 3.1 Create your first query
+
+1. Open the workbook. Put your raw data in a sheet, or have a CSV file ready.
+2. **From a worksheet range or Table:** click any cell in the data, then **Data > From Table/Range** (if prompted, tick **My table has headers** only when the first row really is a header).
+3. **From a CSV or text file:** **Data > Get Data > From File > From Text/CSV**, pick the file, check the preview, then click **Transform Data** (not Load).
+4. The **Power Query Editor** opens. You will see:
+   - **Ribbon** at the top (Home, Transform, Add Column, View)
+   - **Preview grid** in the center
+   - **Queries pane** on the left
+   - **Query Settings** pane on the right with **Applied Steps**
+
+### 3.2 Transform the data
+
+Work through these common steps (use the ribbon or right-click a column header):
+
+1. **Remove junk rows:** **Home > Remove Rows > Remove Top Rows**, enter the count.
+2. **Promote headers:** **Home > Use First Row as Headers**.
+3. **Set data types:** click the type icon at the left of each column header (ABC for text, 123 for number, calendar for date), or **Transform > Data Type**.
+4. **Clean text:** select columns, **Transform > Format > Trim**, then **Capitalize Each Word**.
+5. **Remove duplicates:** select the key columns (or none for entire rows), **Home > Remove Rows > Remove Duplicates**.
+6. **Replace values:** **Transform > Replace Values** (for example replace `null` with `0`).
+7. **Add a calculated column:** **Add Column > Custom Column**, then write an expression such as `[Qty] * [Price]`.
+8. **Rename** the query in **Query Settings > Name** (for example `qrySalesClean`).
+
+### 3.3 Load the results
+
+1. **Home > Close & Load** puts a Table on a new sheet.
+2. For other destinations, use **Home > Close & Load To...** and choose:
+   - **Table** (a worksheet Table)
+   - **PivotTable Report** or **PivotChart**
+   - **Only Create Connection** (build the query now, use it as a source for other queries or the Data Model)
+3. Optionally tick **Add this data to the Data Model** for large data or relationships.
+
+### 3.4 Refresh
+
+- **Data > Refresh All** (Windows shortcut: `Ctrl + Alt + F5`)
+- To refresh only the active query table: right-click the table > **Refresh** (or `Alt + F5` on Windows)
+- To edit later: **Data > Queries & Connections**, double-click the query.
+
+<Callout type="warning">
+Power Query output tables are **overwritten on every refresh**. Never type your own data or formulas inside the loaded table's columns; keep your extra calculations in a separate sheet or beside the table.
+</Callout>
+
+---
+
+## 4. Syntax, Formulas, or Feature Breakdown
+
+### 4.1 Anatomy of a query (M code)
+
+Open **View > Advanced Editor** (or **Home > Advanced Editor**) to see the M code behind your steps:
+
+```m
+let
+    Source = Excel.CurrentWorkbook(){[Name="tblOrders"]}[Content],
+    Typed  = Table.TransformColumnTypes(Source, {{"Qty", Int64.Type}}),
+    Result = Table.AddColumn(Typed, "Total", each [Qty] * [Price], type number)
+in
+    Result
+```
+
+| Part | Meaning |
+| --- | --- |
+| `let ... in` | Container: steps are defined between `let` and `in` |
+| `Source`, `Typed`, `Result` | Step names (these are your Applied Steps) |
+| Each step | Takes the **previous step's output** as input |
+| `in Result` | The final step is what the query returns |
+| `each [Qty] * [Price]` | `each` runs the expression per row; `[Column]` reads that row's value |
+
+<Callout type="note">
+M is **case-sensitive** (`Table.AddColumn`, not `table.addcolumn`), and it uses `null`, not blank.
+</Callout>
+
+### 4.2 Transformation cheat sheet
+
+| Goal | UI path | M function |
+| --- | --- | --- |
+| Remove first N rows | Home > Remove Rows > Remove Top Rows | `Table.Skip` |
+| First row as headers | Home > Use First Row as Headers | `Table.PromoteHeaders` |
+| Change type | Column header type icon | `Table.TransformColumnTypes` |
+| Trim spaces | Transform > Format > Trim | `Text.Trim` |
+| Proper case | Transform > Format > Capitalize Each Word | `Text.Proper` |
+| Remove duplicates | Home > Remove Rows > Remove Duplicates | `Table.Distinct` |
+| Replace value | Transform > Replace Values | `Table.ReplaceValue` |
+| Filter rows | Column dropdown > filter | `Table.SelectRows` |
+| Split column | Transform > Split Column | `Table.SplitColumn` |
+| Group and sum | Transform > Group By | `Table.Group` |
+| Unpivot | Transform > Unpivot Columns > Unpivot Other Columns | `Table.UnpivotOtherColumns` |
+| Custom column | Add Column > Custom Column | `Table.AddColumn` |
+| Append (stack) | Home > Append Queries | `Table.Combine` |
+| Merge (join) | Home > Merge Queries | `Table.NestedJoin` |
+
+### 4.3 Merge join types
+
+| Join kind | Keeps |
+| --- | --- |
+| Left Outer | All rows from the first table, matches from the second (the `VLOOKUP` equivalent) |
+| Right Outer | All rows from the second, matches from the first |
+| Full Outer | All rows from both |
+| Inner | Only rows that match in both |
+| Left Anti | Rows in the first table that have **no** match in the second |
+| Right Anti | Rows in the second table that have **no** match in the first |
+
+### 4.4 Load destinations
+
+| Destination | Best for |
+| --- | --- |
+| Table on a sheet | Data you want to see, filter, and reference with formulas |
+| PivotTable / PivotChart | Straight to summaries |
+| Connection only | Staging queries that feed other queries |
+| Data Model | Millions of rows, relationships between tables, DAX measures |
+
+### 4.5 Data sources (examples)
+
+| Category | Examples |
+| --- | --- |
+| Files | Excel, CSV/Text, JSON, XML, PDF, Folder |
+| Online | Web page, SharePoint folder or list, OData |
+| Databases | SQL Server, MySQL, PostgreSQL, Oracle (connectors vary by Excel version) |
+| Other | Microsoft Fabric / Power BI datasets, and more under **Get Data > From Other Sources** |
+
+---
+
+## 5. Realistic Worked Examples (Sample Data + Expected Output)
+
+### Example 1: Clean a messy sales export
+
+**Raw file `sales_raw.csv`** (rows as they appear):
+
+| Column1 | Column2 | Column3 | Column4 | Column5 |
+| --- | --- | --- | --- | --- |
+| Monthly Sales Report - Jan 2026 | | | | |
+| Generated by ERP | | | | |
+| Order ID | Date | Region | Rep | Amount |
+| 1001 | 2026-01-05 | ` North ` | amit | 5000 |
+| 1002 | 2026-01-07 | south | NEHA | 12000 |
+| 1002 | 2026-01-07 | south | NEHA | 12000 |
+| 1003 | 2026-01-12 | East | ravi | |
+| 1004 | 2026-01-15 | NORTH | Priya | 7500 |
+
+**Steps in Power Query:**
+
+1. **Data > Get Data > From File > From Text/CSV**, select the file, click **Transform Data**.
+2. **Remove Top Rows:** `2`.
+3. **Use First Row as Headers.**
+4. Select `Region` and `Rep` > **Transform > Format > Trim**, then **Capitalize Each Word**.
+5. Set types: `Order ID` = Whole Number, `Date` = Date, `Amount` = Decimal Number.
+6. Select all columns > **Remove Duplicates**.
+7. Select `Amount` > **Replace Values**: `null` with `0`.
+8. **Close & Load.**
+
+**Equivalent M code** (the skip count and file path depend on your file):
+
+```m
+let
+    Source   = Csv.Document(File.Contents("C:\Data\sales_raw.csv"), [Delimiter=",", Columns=5, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    SkipTop  = Table.Skip(Source, 2),
+    Promoted = Table.PromoteHeaders(SkipTop, [PromoteAllScalars=true]),
+    Cleaned  = Table.TransformColumns(Promoted, {{"Region", each Text.Proper(Text.Trim(_)), type text}, {"Rep", each Text.Proper(Text.Trim(_)), type text}}),
+    Typed    = Table.TransformColumnTypes(Cleaned, {{"Order ID", Int64.Type}, {"Date", type date}, {"Amount", type number}}),
+    NoDupes  = Table.Distinct(Typed),
+    FillZero = Table.ReplaceValue(NoDupes, null, 0, Replacer.ReplaceValue, {"Amount"})
+in
+    FillZero
+```
+
+**Output:**
+
+| Order ID | Date | Region | Rep | Amount |
+| --- | --- | --- | --- | --- |
+| 1001 | 2026-01-05 | North | Amit | 5000 |
+| 1002 | 2026-01-07 | South | Neha | 12000 |
+| 1003 | 2026-01-12 | East | Ravi | 0 |
+| 1004 | 2026-01-15 | North | Priya | 7500 |
+
+Total Amount = **24,500**. Next month, replace the file and click **Refresh**; no step is repeated by hand.
+
+---
+
+### Example 2: Unpivot a wide report so it can be analysed
+
+**Input (one column per month):**
+
+| Product | Jan | Feb | Mar |
+| --- | --- | --- | --- |
+| Laptop | 10 | 12 | 9 |
+| Mouse | 100 | 120 | 90 |
+| Monitor | 8 | 6 | 10 |
+
+**Steps:**
+
+1. **Data > From Table/Range** (My table has headers = ticked).
+2. Select the `Product` column.
+3. **Transform > Unpivot Columns > Unpivot Other Columns.**
+4. Rename `Attribute` to `Month` and `Value` to `Units`.
+5. **Close & Load.**
+
+**Output (9 rows):**
+
+| Product | Month | Units |
+| --- | --- | --- |
+| Laptop | Jan | 10 |
+| Laptop | Feb | 12 |
+| Laptop | Mar | 9 |
+| Mouse | Jan | 100 |
+| Mouse | Feb | 120 |
+| Mouse | Mar | 90 |
+| Monitor | Jan | 8 |
+| Monitor | Feb | 6 |
+| Monitor | Mar | 10 |
+
+Now a PivotTable can summarise by Product or by Month. Units total: Laptop 31, Mouse 310, Monitor 24 (365 overall). If April is added later as a new column, **Unpivot Other Columns** picks it up automatically on refresh.
+
+---
+
+### Example 3: Merge Queries (a scalable VLOOKUP)
+
+**`tblOrders`:**
+
+| OrderID | ProductID | Qty |
+| --- | --- | --- |
+| 1001 | P103 | 3 |
+| 1002 | P101 | 2 |
+| 1003 | P106 | 1 |
+
+**`tblProducts`:**
+
+| ProductID | Name | Price |
+| --- | --- | --- |
+| P101 | Laptop | 50000 |
+| P102 | Mouse | 500 |
+| P103 | Monitor | 12000 |
+
+**Steps:**
+
+1. Load both tables as queries (**From Table/Range**), and set each to **Close & Load To... > Only Create Connection**.
+2. Open `tblOrders` in the editor, then **Home > Merge Queries**.
+3. Choose `tblProducts`, select `ProductID` in both previews, **Join Kind: Left Outer**, **OK**.
+4. Click the expand icon on the new column, tick `Name` and `Price`, untick **Use original column name as prefix**.
+5. **Add Column > Custom Column**, name `Amount`, formula `[Qty] * [Price]`.
+6. **Close & Load.**
+
+```m
+let
+    Orders   = Excel.CurrentWorkbook(){[Name="tblOrders"]}[Content],
+    Products = Excel.CurrentWorkbook(){[Name="tblProducts"]}[Content],
+    Merged   = Table.NestedJoin(Orders, {"ProductID"}, Products, {"ProductID"}, "Prod", JoinKind.LeftOuter),
+    Expanded = Table.ExpandTableColumn(Merged, "Prod", {"Name", "Price"}),
+    Result   = Table.AddColumn(Expanded, "Amount", each [Qty] * [Price], type number)
+in
+    Result
+```
+
+**Output:**
+
+| OrderID | ProductID | Qty | Name | Price | Amount |
+| --- | --- | --- | --- | --- | --- |
+| 1001 | P103 | 3 | Monitor | 12000 | 36000 |
+| 1002 | P101 | 2 | Laptop | 50000 | 100000 |
+| 1003 | P106 | 1 | null | null | null |
+
+`P106` is not in the product list, so the match columns are `null`. Use **Left Anti** in the merge to produce a ready-made list of unmatched IDs for data-quality checks.
+
+---
+
+### Example 4: Combine every file in a folder
+
+**Folder `C:\Data\Monthly\`**
+
+`Jan.csv`:
+
+| Region | Amount |
+| --- | --- |
+| North | 5000 |
+| South | 7000 |
+
+`Feb.csv`:
+
+| Region | Amount |
+| --- | --- |
+| North | 6000 |
+| East | 4000 |
+
+**Steps:**
+
+1. **Data > Get Data > From File > From Folder**, choose the folder, click **Combine > Combine & Transform Data**.
+2. Pick the sample file, click **OK**. Power Query creates helper queries and one combined query.
+3. Set `Region` = Text, `Amount` = Decimal Number.
+4. **Close & Load.**
+
+**Output:**
+
+| Source.Name | Region | Amount |
+| --- | --- | --- |
+| Jan.csv | North | 5000 |
+| Jan.csv | South | 7000 |
+| Feb.csv | North | 6000 |
+| Feb.csv | East | 4000 |
+
+Total = **22,000**. Drop `Mar.csv` into the folder, press **Refresh**, and the new month is included. This is the single most valuable Power Query use case for recurring reports.
+
+---
+
+## 6. Power Query in the AI Era: What Replaces It (and What Does Not)
+
+### 6.1 The short answer
+
+AI is **not** replacing Power Query as the engine. AI is replacing the **manual effort of building queries**. In Microsoft's own products, AI features generate Power Query steps for you and keep the result as a normal, editable, refreshable query. The Excel team describes a "get data" skill in Excel for the web that can connect and transform your data and load results using Power Query, giving you a query you can inspect, edit, and refresh. Copilot is also available inside the Power Query editor and Dataflow Gen2, where you describe a change in natural language and review the generated steps.
+
+Think of it as: **AI = author, Power Query = repeatable engine.**
+
+### 6.2 Why AI alone does not replace a query
+
+| Property | Power Query | A chat or prompt-based AI answer |
+| --- | --- | --- |
+| Deterministic (same input, same output) | Yes | Not guaranteed |
+| Repeatable on next month's file | One click (**Refresh**) | Re-prompt and re-check each time |
+| Auditable step list | Applied Steps and M code | Often only a result, unless code is shown |
+| Handles large files and folders | Yes | Limited by context and upload size |
+| Data stays in your controlled environment | Yes (local or your tenant) | Depends on the tool and its data policy |
+| Can hallucinate a wrong rule | No (it only runs what is written) | Yes, so output must be verified |
+
+A useful cautionary note: Microsoft's own in-cell `COPILOT` function (an AI call inside a formula) was a preview feature and, per Microsoft's documentation, is **no longer available from September 14, 2026**; workbooks that used it keep cached values but show `#NAME?` on recalculation. Lesson: do not build recurring business processes on a non-deterministic or preview-only cell function. Keep the pipeline in a refreshable query and use AI to help build it.
+
+### 6.3 The alternatives and complements
+
+| Tool | What it is | Replaces Power Query when... | Limits |
+| --- | --- | --- | --- |
+| **Copilot in Excel** (get data, clean data, skills) | Chat-driven data preparation inside Excel; the get data skill produces a Power Query query | You want to describe the task instead of clicking through the editor | Feature availability varies by platform and licence; check your build. Always review the generated query |
+| **Copilot in Power Query / Dataflow Gen2** | Natural language to transformation steps and custom column formulas | You are already in the editor and want help writing steps or M | Works on the selected query; Microsoft notes it does not transform every query in a dataflow in one request. Review the steps |
+| **Other AI assistants** (chat tools, or in-Excel agents) | General assistants that can write M code or formulas for you | You need an M snippet or an explanation fast | Pasting sensitive data into an external tool may violate policy. Prefer sharing a schema or a few fictional rows |
+| **Python in Excel** (with Copilot advanced analysis) | pandas, matplotlib, scikit-learn run inside Excel; Copilot can generate and explain the code | Cleaning is complex (fuzzy matching, text analysis, statistical or ML work) | Needs Python in Excel availability on your plan and platform; external data is normally brought in via Power Query first |
+| **Dynamic array functions** | `TEXTSPLIT`, `VSTACK`, `HSTACK`, `TOCOL`, `DROP`, `TAKE`, `GROUPBY`, `PIVOTBY` | The task is small, live, and formula-based (reshape, stack, group) | Live formulas recalculate with every change; heavy on big data; not a substitute for multi-file loading or database connections |
+| **Office Scripts / VBA** | Code-based automation of workbook actions | You must automate Excel actions (formatting, saving, emailing) beyond data shaping | Code to maintain; not a visual ETL step list |
+| **SQL, dbt, Fabric Dataflows Gen2, Data Factory** | Enterprise data pipelines | Many users or reports share the same cleaned data; data volume outgrows a workbook | Needs data-platform skills and infrastructure. Dataflows Gen2 still uses Power Query |
+
+### 6.4 When to choose what
+
+| Situation | Best choice |
+| --- | --- |
+| Monthly files with the same layout | **Power Query** (From Folder) |
+| One-off, small cleanup | Copilot or a chat assistant, then verify, or simple formulas |
+| Recurring and complex cleanup, but you do not know M | **Describe it to Copilot or an AI assistant, then keep the result as a query** |
+| Live in-sheet reshaping that must update instantly | Dynamic array formulas |
+| Statistical modelling, text mining, forecasting | Python in Excel |
+| Cleaned data shared across a team or many reports | Dataflows Gen2 / a data warehouse |
+
+### 6.5 A safe AI-assisted Power Query workflow
+
+1. **Describe** the raw data and the target in plain language (share column names and a few fictional rows, not confidential data).
+2. **Ask** AI to produce M code or UI steps.
+3. **Paste** the code into **Advanced Editor** (or let Copilot create the query).
+4. **Verify** against a small known sample: row counts, totals, date formats, `null` handling.
+5. **Test** on a second, different file to prove it is repeatable.
+6. **Document** the query (rename steps, add a note), then Refresh each cycle.
+
+**Prompt template:**
+
+```text
+I have a CSV with columns: Order ID, Date, Region, Rep, Amount.
+The first two rows are report titles; row 3 is the header.
+Region and Rep have inconsistent casing and extra spaces.
+Amount is text and sometimes blank.
+Write Power Query M code that skips the title rows, promotes headers,
+trims and proper-cases Region and Rep, converts types (Date as date,
+Amount as number), removes exact duplicates, and replaces null Amount with 0.
+Use a variable for the file path and explain each step briefly.
+```
+
+**What to check in AI-written M:**
+
+- Functions exist and are spelled correctly (an invented function gives an `Expression.Error`).
+- Column names match your data exactly (case-sensitive).
+- Date conversion matches your locale (`2026-01-05` vs `05/01/2026`).
+- Nothing silently drops rows (compare row counts before and after).
+- Hardcoded file paths are acceptable for your team.
+
+### 6.6 What this means for your career
+
+Learn Power Query concepts (sources, steps, merges, unpivot, refresh) so you can **judge** AI-generated queries. AI makes building faster, but you remain responsible for correctness, and only someone who understands the steps can spot a wrong join or a dropped row.
+
+<Callout type="note">
+The AI features above evolve quickly (names, availability, licensing). This section reflects Microsoft documentation and blog posts available at the time of writing (late 2026). Check the current Microsoft documentation for what your Excel build and licence include.
+</Callout>
+
+---
+
+## 7. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Why it happens | Fix |
+| --- | --- | --- |
+| `Expression.Error: The column 'X' of the table wasn't found` | A source column was renamed or removed | Update the step, or make the query tolerant (for example by selecting columns with `MissingField.Ignore`) |
+| `DataFormat.Error: We couldn't convert to Number` | Text such as `N/A` or `1,000` in a numeric column | Replace or clean values first, or use **Replace Errors**; set the correct locale in **Change Type > Using Locale** |
+| Dates swapped (day and month) | Locale mismatch (`05/01/2026`) | **Change Type > Using Locale** with the right format |
+| Refresh does nothing or loads old data | Query not refreshed, or the source path moved | **Refresh All**; check **Data Source Settings** |
+| `Formula.Firewall` privacy error | Combining data sources with different privacy levels | Set privacy levels in **Data > Get Data > Query Options > Privacy**, or restructure with staging queries |
+| Query loads but formulas next to it break | Table shrank or grew on refresh | Reference the loaded Table by name, not fixed ranges |
+| Typed changes in the loaded table vanish | Output tables are rewritten on refresh | Put manual edits in a separate sheet or the source |
+| Merge matches nothing | Different types (`101` vs `"101"`) or hidden spaces | Set the same type on both key columns; apply **Trim** |
+| `DataSource.NotFound` on a colleague's PC | Absolute path (`C:\Data\...`) differs | Use a **parameter** for the folder/file path or a shared location (SharePoint/OneDrive) |
+| Merge produces more rows than expected | Duplicate keys in the second table | Remove duplicates in the lookup table first |
+| Editor is slow | Large preview, many steps before filtering | Filter rows and remove columns **early**; consider loading to the Data Model |
+| Step order breaks things | A later step depends on a column created or renamed earlier | Reorder carefully; check the `let` chain in Advanced Editor |
+| Hardcoded values (for example specific column names in `Unpivot`) | Recorded steps reference fixed names | Prefer **Unpivot Other Columns** and dynamic selections |
+
+---
+
+## 8. Pro Tips & Best Practices
+
+- **Keep raw data untouched.** Load the source as a separate sheet or file, and build everything in queries.
+- **Name queries and steps clearly:** `qryOrdersClean`, `qryProducts`; rename Applied Steps (right-click > Rename).
+- **Staging pattern:** first query = raw load (Connection only); next = cleaned; final = report-ready. Reuse the cleaned query in several reports.
+- **Filter and remove columns early** to speed refresh.
+- **Use parameters** (**Home > Manage Parameters**) for file paths, dates, and thresholds, instead of hardcoding values in steps.
+- **Set data types explicitly**, as one of the first steps after loading, and again after structure changes.
+- **Handle errors deliberately** (**Replace Errors**, **Remove Errors**), but log how many rows were affected.
+- **Keep the step count manageable;** combine trivial steps, comment complex ones (add `//` comments in Advanced Editor).
+- **Know folding.** With database sources, prefer steps that fold (**View > Query Diagnostics**, or right-click a step and check **View Native Query**) so the database does the work.
+- **Combine Power Query with Pivot Tables and Tables.** Query cleans, Pivot summarises, formulas present.
+- **Document and share:** save the workbook with queries, and store sources on shared locations (SharePoint/OneDrive).
+- **Treat AI output as a draft.** Always validate row counts and totals after using Copilot or any assistant to generate steps.
+
+---
+
+## 9. Practice Exercises (With Solutions)
+
+Try each exercise yourself before opening the **Solutions** section.
+
+### Exercise 1 (Easy): Types and a calculated column
+
+Save this as `items.csv`:
+
+```text
+Item,Qty,Price
+Pen,10,5
+Book,3,120
+Bag,1,800
+```
+
+Load it with Power Query, make sure `Qty` and `Price` are numbers, add a `Total` column (`Qty x Price`), and load it to a sheet. What is the sum of `Total`?
+
+### Exercise 2 (Medium): Unpivot and Group
+
+Quarterly data:
+
+| Region | Q1 | Q2 | Q3 |
+| --- | --- | --- | --- |
+| North | 100 | 120 | 90 |
+| South | 80 | 85 | 95 |
+
+Unpivot the quarters into `Quarter` and `Sales` columns, then use **Group By** to total sales per `Region`.
+
+### Exercise 3 (Challenge): Folder + Merge + AI review
+
+Use the `Jan.csv` and `Feb.csv` files from Example 4 and this lookup table:
+
+| Region | Manager |
+| --- | --- |
+| North | Amit |
+| South | Neha |
+| East | Ravi |
+
+1. Combine the folder, merge in `Manager`, and group `Amount` by `Manager`.
+2. Ask an AI assistant to write the M code for the same task. Name **three things** you would verify before trusting it.
+
+---
+
+## Solutions
+
+### Solution 1
+
+1. **Data > Get Data > From File > From Text/CSV**, select `items.csv`, **Transform Data**.
+2. Confirm `Qty` and `Price` are **Whole Number**.
+3. **Add Column > Custom Column**: name `Total`, formula `[Qty] * [Price]`.
+4. **Close & Load.**
+
+```m
+let
+    Source = Csv.Document(File.Contents("C:\Data\items.csv"), [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+    Typed = Table.TransformColumnTypes(Promoted, {{"Qty", Int64.Type}, {"Price", Int64.Type}}),
+    WithTotal = Table.AddColumn(Typed, "Total", each [Qty] * [Price], Int64.Type)
+in
+    WithTotal
+```
+
+| Item | Qty | Price | Total |
+| --- | --- | --- | --- |
+| Pen | 10 | 5 | 50 |
+| Book | 3 | 120 | 360 |
+| Bag | 1 | 800 | 800 |
+
+Sum of `Total` = **1,210**.
+
+### Solution 2
+
+1. **Data > From Table/Range**.
+2. Select `Region` > **Transform > Unpivot Columns > Unpivot Other Columns**; rename `Attribute` to `Quarter`, `Value` to `Sales`.
+3. **Transform > Group By**: group by `Region`, new column `TotalSales`, operation **Sum** on `Sales`.
+
+| Region | TotalSales |
+| --- | --- |
+| North | 310 |
+| South | 260 |
+
+(North: 100 + 120 + 90. South: 80 + 85 + 95.)
+
+### Solution 3
+
+1. **From Folder > Combine & Transform**, then merge with the `Managers` query on `Region` (Left Outer), expand `Manager`, then **Group By** `Manager` with **Sum** of `Amount`.
+
+| Manager | Total Amount |
+| --- | --- |
+| Amit | 11000 |
+| Neha | 7000 |
+| Ravi | 4000 |
+
+Grand total = **22,000**, matching the combined folder total.
+
+2. **Three checks for AI-written M** (any three of these are valid):
+   - **Row count and total:** the combined row count is 4 and the total is 22,000, with no rows dropped by the join.
+   - **Column and function names:** every function exists and every column name matches exactly (case-sensitive).
+   - **Join type:** a Left Outer merge, so unmatched regions are visible as `null` rather than silently removed.
+   - **File path and refresh:** the path is parameterised, and the query still works after adding `Mar.csv`.
+   - **Data types:** `Amount` is numeric and dates, if present, follow the right locale.
+
+---
+
+## Sources and Further Reading
+
+- Microsoft Learn: [Copilot module in the Dataflow Gen2 get data experience](https://learn.microsoft.com/ar-sa/power-query/get-data-copilot)
+- Microsoft Fabric blog: [New Copilot experience in Dataflow Gen2: natural language to custom column](https://blog.fabric.microsoft.com/en-us/blog/new-copilot-experience-in-dataflow-gen2-natural-language-to-custom-column/)
+- Microsoft Excel blog: [Beyond Analysis: Copilot Gets to Work in Excel](https://techcommunity.microsoft.com/blog/excelblog/beyond-analysis-copilot-gets-to-work-in-excel/4517581)
+- Microsoft Excel blog: [What's New in Excel (October 2026)](https://techcommunity.microsoft.com/t5/excel-blog/what-s-new-in-excel-october-2026/ba-p/4549758)
+- Microsoft Support: [Copilot in Excel with Python](https://support.microsoft.com/office/copilot-in-excel-with-python-364e4ae9-9343-4d56-952a-5f62b0f70db6)
+- Microsoft Support: [COPILOT function (retired September 14, 2026)](https://support.microsoft.com/en-us/excel/copilot-function)

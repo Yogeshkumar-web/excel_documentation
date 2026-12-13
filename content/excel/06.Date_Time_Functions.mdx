@@ -1,0 +1,534 @@
+{/* Requirements: remark-gfm (tables) aur ek `Callout` component (type: "tip" | "warning" | "note"). */}
+
+# Level 6: Excel Date & Time Functions
+
+Is lesson mein aap dates banana aur todna, **age aur tenure** nikalna, **due dates**, **working days** aur **shift hours** calculate karna seekhenge.
+Workplace scenario: HR ko har mahine employees ka tenure chahiye, accounts ko overdue invoices, aur project team ko delivery date jo weekends aur holidays chhod kar nikle.
+
+## 1. Prerequisites & Key Concepts
+
+**Pehle se aana chahiye**
+
+- Formula likhna aur neeche fill karna
+- Absolute reference (`$F$2`)
+- `IF`, `TEXT`, `LEFT` / `MID` / `RIGHT` (Level 5)
+
+**Excel date aur time ko kaise store karta hai**
+
+| Concept | Matlab | Example |
+| --- | --- | --- |
+| Date serial number | 1-Jan-1900 = `1`, har din +1 | 13-Dec-2026 = `46369` |
+| Time | Din ka fraction | 06:00 = `0.25`, 18:00 = `0.75` |
+| Date + Time | Integer + decimal | 13-Dec-2026 12:00 = `46369.5` |
+| Volatile function | Har recalculation par dobara chalta hai | `TODAY`, `NOW` |
+
+Isi wajah se dates ko seedha jod-ghata sakte hain: `=A2+30` matlab 30 din baad.
+
+<Callout type="note">
+
+Formula ka result `46369` jaisa number dikhe to value sahi hai, sirf format galat hai. `Ctrl + 1` (Mac: `Cmd + 1`) dabakar **Date** format lagayein. Is lesson mein dates `dd-mmm-yyyy` format mein dikhayi gayi hain.
+
+</Callout>
+
+## 2. Step-by-Step Guide: Date Calculation ka Workflow
+
+1. **Check karein ki date asli date hai.** `=ISNUMBER(A2)` ka result `TRUE` hona chahiye. `FALSE` matlab date text hai.
+2. **Text dates convert karein.** `DATEVALUE`, ya `DATE` ke saath `LEFT` / `MID` / `RIGHT`.
+3. **Inputs alag cells mein rakhein:** report date, holiday list, notice period.
+4. **Sahi function chunein:**
+
+| Sawaal | Function |
+| --- | --- |
+| Do dates ke beech kitne din? | `DAYS` ya `B2-A2` |
+| Poore saal / mahine? | `DATEDIF` |
+| Saal ka fraction? | `YEARFRAC` |
+| N mahine baad ki date? | `EDATE` |
+| Month end? | `EOMONTH` |
+| Kitne working days? | `NETWORKDAYS(.INTL)` |
+| N working days baad ki date? | `WORKDAY(.INTL)` |
+
+5. **Result cell ka format set karein:** Date, Time, `[h]:mm` ya Number.
+6. **Known dates se verify karein**, khaaskar month-end aur 29 February.
+
+**Kaam ke shortcuts**
+
+| Kaam | Windows | Mac |
+| --- | --- | --- |
+| Aaj ki date (static) | `Ctrl + ;` | `Control + ;` |
+| Current time (static) | `Ctrl + Shift + ;` | `Cmd + ;` |
+| Format Cells | `Ctrl + 1` | `Cmd + 1` |
+| Sab recalculate | `F9` | `Fn + F9` |
+
+## 3. Syntax aur Function Breakdown
+
+Square brackets `[ ]` wale arguments optional hain. Neeche examples mein **13-Dec-2026 (Sunday)** ko "aaj" maana gaya hai.
+
+### 3.1 TODAY aur NOW
+
+```excel
+=TODAY()
+=NOW()
+```
+
+Koi argument nahi. `TODAY` sirf date deta hai, `NOW` date aur time dono.
+
+| Formula | Matlab |
+| --- | --- |
+| `=TODAY()+7` | Ek hafte baad |
+| `=NOW()-TODAY()` | Sirf current time (Time format lagayein) |
+| `=A2-TODAY()` | Deadline mein bache din (Number format) |
+
+<Callout type="warning">
+
+Dono values badalti rehti hain. "Entry kab hui thi" record karne ke liye `Ctrl + ;` use karein, `TODAY()` nahi.
+
+</Callout>
+
+### 3.2 DATE aur TIME
+
+```excel
+=DATE(year, month, day)
+=TIME(hour, minute, second)
+```
+
+Sab arguments required hain. Range se bahar values apne aap aage-peeche roll ho jaati hain:
+
+| Formula | Result |
+| --- | --- |
+| `=DATE(2026,12,13)` | 13-Dec-2026 |
+| `=DATE(2026,14,1)` | 01-Feb-2027 |
+| `=DATE(2026,3,0)` | 28-Feb-2026 (pichhle month ka last day) |
+| `=TIME(9,30,0)` | 09:30 AM |
+
+Year hamesha 4 digits mein likhein.
+
+### 3.3 DAY, MONTH, YEAR
+
+```excel
+=DAY(serial_number)
+=MONTH(serial_number)
+=YEAR(serial_number)
+```
+
+`A2` = 13-Dec-2026
+
+| Formula | Result |
+| --- | --- |
+| `=DAY(A2)` | `13` |
+| `=MONTH(A2)` | `12` |
+| `=YEAR(A2)` | `2026` |
+
+**Indian Financial Year** (April se March):
+
+```excel
+=LET(y, YEAR(A2) - (MONTH(A2)<4), "FY " & y & "-" & RIGHT(y+1, 2))
+```
+
+13-Dec-2026 ka result `FY 2026-27` aur 15-Feb-2027 ka bhi `FY 2026-27`. `LET` ke liye Microsoft 365 ya Excel 2021+ chahiye.
+
+### 3.4 HOUR, MINUTE, SECOND
+
+```excel
+=HOUR(serial_number)
+=MINUTE(serial_number)
+=SECOND(serial_number)
+```
+
+`A2` = 18:45:30
+
+| Formula | Result |
+| --- | --- |
+| `=HOUR(A2)` | `18` |
+| `=MINUTE(A2)` | `45` |
+| `=SECOND(A2)` | `30` |
+
+`HOUR` 0 se 23 tak hi deta hai. 30 ghante ki duration par `HOUR` ka result `6` aayega. Total ghanton ke liye `=A2*24` use karein.
+
+### 3.5 WEEKDAY, WEEKNUM, ISOWEEKNUM
+
+```excel
+=WEEKDAY(serial_number, [return_type])
+=WEEKNUM(serial_number, [return_type])
+=ISOWEEKNUM(date)
+```
+
+**`WEEKDAY` ke common `return_type`**
+
+| return_type | Numbering |
+| --- | --- |
+| `1` (default) | Sunday = 1 ... Saturday = 7 |
+| `2` | Monday = 1 ... Sunday = 7 |
+| `3` | Monday = 0 ... Sunday = 6 |
+
+**`WEEKNUM` vs `ISOWEEKNUM`**
+
+| | `WEEKNUM` | `ISOWEEKNUM` |
+| --- | --- | --- |
+| Week 1 | Jisme 1 January ho | Jisme saal ka pehla Thursday ho |
+| Week start | `1` = Sunday (default), `2` = Monday | Hamesha Monday |
+| 13-Dec-2026 | `51` (type 1), `50` (type 2) | `50` |
+| 01-Jan-2027 | `1` | `53` |
+
+Weekend flag:
+
+```excel
+=IF(WEEKDAY(A2,2)>5, "Weekend", "Working day")
+```
+
+Din ka naam chahiye to `=TEXT(A2,"dddd")`.
+
+### 3.6 EDATE aur EOMONTH
+
+```excel
+=EDATE(start_date, months)
+=EOMONTH(start_date, months)
+```
+
+`months` positive ho to aage, negative ho to peeche.
+
+| Formula (`A2` = 13-Dec-2026) | Result |
+| --- | --- |
+| `=EDATE(A2,3)` | 13-Mar-2027 |
+| `=EDATE(A2,-12)` | 13-Dec-2025 |
+| `=EOMONTH(A2,0)` | 31-Dec-2026 |
+| `=EOMONTH(A2,-1)+1` | 01-Dec-2026 (current month ka pehla din) |
+| `=DAY(EOMONTH(A2,0))` | `31` (month ke total din) |
+
+Month-end par `EDATE` adjust karta hai: `=EDATE(DATE(2027,1,31),1)` se 28-Feb-2027 milta hai.
+
+### 3.7 DATEDIF: Age aur difference
+
+```excel
+=DATEDIF(start_date, end_date, unit)
+```
+
+Yeh "hidden" function hai: formula autocomplete mein nahi dikhta, poora naam khud type karna padta hai. Teeno arguments required hain, aur `start_date` pehle aani chahiye.
+
+| Unit | Kya deta hai | 20-Aug-1995 se 13-Dec-2026 |
+| --- | --- | --- |
+| `"Y"` | Poore saal | `31` |
+| `"M"` | Poore mahine | `375` |
+| `"D"` | Total din | `11438` |
+| `"YM"` | Saal hatane ke baad bache mahine | `3` |
+| `"YD"` | Saal ignore karke din | `115` |
+| `"MD"` | Mahine aur saal hatane ke baad din | `23` |
+
+**Age ek line mein:**
+
+```excel
+=DATEDIF(A2,TODAY(),"Y") & " saal, " & DATEDIF(A2,TODAY(),"YM") & " mahine"
+```
+
+<Callout type="warning">
+
+Microsoft khud `"MD"` unit avoid karne ki salah deta hai, kyunki kuch dates par yeh negative, zero ya galat result de sakta hai.
+
+</Callout>
+
+### 3.8 DAYS, DAYS360, YEARFRAC
+
+```excel
+=DAYS(end_date, start_date)
+=DAYS360(start_date, end_date, [method])
+=YEARFRAC(start_date, end_date, [basis])
+```
+
+Dhyan dein: `DAYS` mein **end date pehle** aati hai.
+
+| Function | Kab use karein | 01-Jan-2026 se 31-Dec-2026 |
+| --- | --- | --- |
+| `DAYS` | Actual calendar din | `364` |
+| `DAYS360` | Accounting: har month 30 din, saal 360 din | `360` |
+
+`DAYS360` ka `method`: `FALSE` / blank = US, `TRUE` = European.
+
+**`YEARFRAC` ka `basis`**
+
+| basis | Day count |
+| --- | --- |
+| `0` (default) | US 30/360 |
+| `1` | Actual/Actual |
+| `2` | Actual/360 |
+| `3` | Actual/365 |
+| `4` | European 30/360 |
+
+01-Apr-2026 se 01-Oct-2026: basis `0` par `0.5`, basis `1` par `0.5014`. Interest calculation mein wahi basis use karein jo contract mein likha ho.
+
+### 3.9 NETWORKDAYS aur NETWORKDAYS.INTL
+
+```excel
+=NETWORKDAYS(start_date, end_date, [holidays])
+=NETWORKDAYS.INTL(start_date, end_date, [weekend], [holidays])
+```
+
+Dono **start aur end date ko bhi ginte hain**. `NETWORKDAYS` mein weekend Saturday-Sunday fixed hai.
+
+**`weekend` argument ke common codes**
+
+| Code | Weekly off |
+| --- | --- |
+| `1` (default) | Saturday, Sunday |
+| `7` | Friday, Saturday |
+| `11` | Sirf Sunday |
+| `17` | Sirf Saturday |
+| `"0000011"` | 7 characters, Monday se shuru, `1` = off |
+
+14-Dec-2026 se 31-Dec-2026, holiday 25-Dec-2026 (`H2`):
+
+| Formula | Result |
+| --- | --- |
+| `=NETWORKDAYS(A2,B2)` | `14` |
+| `=NETWORKDAYS(A2,B2,H2)` | `13` |
+| `=NETWORKDAYS.INTL(A2,B2,11,H2)` | `15` |
+
+### 3.10 WORKDAY aur WORKDAY.INTL
+
+```excel
+=WORKDAY(start_date, days, [holidays])
+=WORKDAY.INTL(start_date, days, [weekend], [holidays])
+```
+
+`days` negative ho to peeche ki date milti hai. **Start date count nahi hoti.**
+
+`A2` = 18-Dec-2026, holiday `H2` = 25-Dec-2026:
+
+| Formula | Result |
+| --- | --- |
+| `=WORKDAY(A2,7)` | 29-Dec-2026 |
+| `=WORKDAY(A2,7,H2)` | 30-Dec-2026 |
+| `=WORKDAY.INTL(A2,7,11,H2)` | 28-Dec-2026 |
+
+### 3.11 DATEVALUE aur TIMEVALUE
+
+```excel
+=DATEVALUE(date_text)
+=TIMEVALUE(time_text)
+```
+
+| Formula | Result |
+| --- | --- |
+| `=DATEVALUE("2026-12-13")` | `46369` |
+| `=TIMEVALUE("18:00")` | `0.75` |
+
+`DATEVALUE("05/12/2026")` ka matlab system settings par depend karta hai: 5 December ya 12 May. Fixed format wale text ke liye `DATE` safe hai:
+
+```excel
+A2 = "13.12.2026"
+=DATE(RIGHT(A2,4), MID(A2,4,2), LEFT(A2,2))
+```
+
+### 3.12 Excel formula kaise evaluate karta hai
+
+Current tenure ke saal, jahan `A2` = 15-Mar-2021 aur `F1` = 13-Dec-2026:
+
+```excel
+=DATEDIF(A2, $F$1, "Y") & " years"
+```
+
+| Step | Kya hua | Result |
+| --- | --- | --- |
+| 1 | `A2` ka serial padha | 15-Mar-2021 |
+| 2 | `$F$1` ka serial padha | 13-Dec-2026 |
+| 3 | `DATEDIF` ne poore saal gine | `5` |
+| 4 | `&` ne text joda | `5 years` |
+
+## 4. Realistic Worked Examples
+
+### Example 1 (Basic): Date ko parts mein todna
+
+| Row | A: Date | B: Day | C: Month | D: Year | E: Weekday |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 13-Dec-2026 | 13 | 12 | 2026 | Sunday |
+
+```excel
+B2: =DAY(A2)
+C2: =MONTH(A2)
+D2: =YEAR(A2)
+E2: =TEXT(A2,"dddd")
+```
+
+### Example 2 (Real-world): Employee tenure tracker
+
+Report date `F1` = 13-Dec-2026
+
+| A: Employee | B: Joining Date | C: Tenure | D: Probation End (6 months) |
+| --- | --- | --- | --- |
+| Neha | 15-Mar-2021 | 5y 8m | 15-Sep-2021 |
+| Arjun | 01-Nov-2024 | 2y 1m | 01-May-2025 |
+| Sara | 20-Jul-2026 | 0y 4m | 20-Jan-2027 |
+
+```excel
+C2: =DATEDIF(B2,$F$1,"Y") & "y " & DATEDIF(B2,$F$1,"YM") & "m"
+D2: =EDATE(B2,6)
+```
+
+### Example 3 (Real-world): Invoice due date aur overdue days
+
+Report date `F1` = 13-Dec-2026
+
+| A: Invoice Date | B: Credit Days | C: Due Date | D: Overdue Days | E: Status |
+| --- | --- | --- | --- | --- |
+| 05-Oct-2026 | 30 | 04-Nov-2026 | 39 | Overdue |
+| 20-Nov-2026 | 45 | 04-Jan-2027 | 0 | Not due |
+| 01-Dec-2026 | 30 | 31-Dec-2026 | 0 | Not due |
+
+```excel
+C2: =A2+B2
+D2: =MAX(0, $F$1-C2)
+E2: =IF(D2>0, "Overdue", "Not due")
+```
+
+Agar payment term "agle month ke end tak" ho:
+
+```excel
+=EOMONTH(A2,1)
+```
+
+Teeno invoices ke liye: 30-Nov-2026, 31-Dec-2026, 31-Jan-2027.
+
+### Example 4 (Real-world): Attendance aur night shift
+
+| A: In | B: Out | C: Break (min) | D: Net Hours |
+| --- | --- | --- | --- |
+| 09:15 | 18:00 | 45 | 8 |
+| 09:00 | 17:30 | 30 | 8 |
+| 22:00 | 06:30 | 30 | 8 |
+
+```excel
+D2: =(MOD(B2-A2,1) - TIME(0,C2,0)) * 24
+```
+
+`MOD(B2-A2,1)` midnight cross karne wali shift ko handle karta hai. Sirf `B2-A2` negative time dega. `D2` ka format **Number** rakhein.
+
+Total ko time format mein dikhana ho (bina `*24` ke), to custom format `[h]:mm` lagayein, warna 24 ghante ke baad count phir 0 se dikhega.
+
+### Example 5 (Real-world): Project delivery planner
+
+Holiday list (sample): `H2` = 25-Dec-2026, `H3` = 26-Jan-2027. Weekly off Saturday-Sunday.
+
+| A: Task | B: Start | C: Working Days | D: Delivery |
+| --- | --- | --- | --- |
+| Design | 18-Dec-2026 | 7 | 30-Dec-2026 |
+
+```excel
+D2: =WORKDAY(B2, C2, $H$2:$H$3)
+```
+
+## 5. Common Mistakes, Edge Cases & Troubleshooting
+
+| Problem | Kyun hota hai | Fix |
+| --- | --- | --- |
+| `#VALUE!` date math mein | Date text ke roop mein hai, ya extra spaces hain | `=ISNUMBER(A2)` check karein, `TRIM` + `DATEVALUE` ya `DATE` use karein |
+| `#NUM!` in `DATEDIF` | `start_date`, `end_date` se badi hai | Order ulta karein, ya `IF(A2>B2, ...)` lagayein |
+| `#NAME?` | Spelling galat, unit ke quotes missing, ya function version mein nahi | `"Y"` quotes mein likhein |
+| `########` | Column chhota hai, ya date/time negative hai | Column chauda karein, night shift mein `MOD` use karein |
+| `#REF!` | Holiday list ya referenced column delete ho gaya | Holidays alag sheet par rakhein |
+| `#SPILL!` | `=DAY(A2:A10)` jaise range formula ke raaste mein data hai | Cells khaali karein, ya single-cell reference use karein |
+| `#N/A` date lookup mein | Ek value mein time bhi chhupa hai (`46369.5` vs `46369`) | `=INT(A2)` se time hatayein |
+| Result `46369` jaisa dikhta hai | Cell ka format General hai | Date format lagayein |
+| Difference `Jan-1900` jaisi date dikhata hai | Din ka count date format mein hai | Number format lagayein |
+| Blank cell ki age 120+ saal | Blank = `0` = January 1900 | `=IF(A2="","",DATEDIF(A2,TODAY(),"Y"))` |
+| Dates left-aligned hain | Aksar text hone ka sign | **Data > Text to Columns > Date (DMY)** se convert karein |
+| Har din report badal jaati hai | `TODAY()` volatile hai | Report date ek cell mein static likhein |
+| Holiday list fill karte waqt khisak gayi | Relative reference | `$H$2:$H$3` use karein |
+
+**Ek din ka off-by-one:** `B2-A2` start date ko nahi ginta. Leave jaise cases mein dono din ginne hon to:
+
+```excel
+=B2-A2+1
+```
+
+## 6. Pro Tips & Best Practices
+
+- **Report date ko ek cell mein rakhein** aur har formula usi ko refer kare. Purani report dobara banana aasan hoga.
+- **Holiday list ko Excel Table banayein** (`Ctrl + T`), nayi holidays apne aap shamil ho jayengi.
+- **Ambiguous formats se bachein.** `dd-mmm-yyyy` sabko saaf samajh aata hai.
+- **Data Validation** se entry column mein sirf dates allow karein: **Data > Data Validation > Allow: Date**.
+- **2nd aur 4th Saturday off** jaisa pattern weekend code se nahi banta. Code `11` (sirf Sunday) use karein aur un Saturdays ko holiday list mein daalein.
+- **Month-wise summary** ke liye helper column: `=EOMONTH(A2,-1)+1`, phir custom format `mmm-yyyy`.
+
+<Callout type="note">
+
+Limitation period, notice period jaisi legal deadlines sirf formula ke bharose final na karein. Counting rules aur holidays ko applicable law aur official calendar se verify karein.
+
+</Callout>
+
+## 7. Practice Exercises
+
+Report date har jagah **13-Dec-2026** maanein.
+
+### Task 1 (Easy): Age aur next birthday
+
+| Row | A: Name | B: DOB |
+| --- | --- | --- |
+| 2 | Aditi | 28-Feb-1990 |
+| 3 | Karan | 14-Dec-2000 |
+| 4 | Meera | 31-Dec-1988 |
+
+Age (C), agla birthday (D) aur bache din (E) nikaalein.
+
+### Task 2 (Medium): Working days
+
+January 2027 mein kitne working days hain, holiday 26-Jan-2027 ke saath:
+
+1. Saturday-Sunday off
+2. Sirf Sunday off
+
+### Task 3 (Challenge): Support ticket deadline
+
+Office Monday se Saturday chalta hai. Holiday: 25-Dec-2026.
+
+| Row | A: Received | B: SLA (working days) |
+| --- | --- | --- |
+| 2 | 14-Dec-2026 | 5 |
+| 3 | 23-Dec-2026 | 3 |
+| 4 | 30-Dec-2026 | 10 |
+
+Due date (C), due day ka naam (D) aur status (E: `Breached` / `Open`) nikaalein.
+
+---
+
+## Solutions
+
+### Solution 1
+
+`F1` = 13-Dec-2026
+
+```excel
+C2: =DATEDIF(B2,$F$1,"Y")
+D2: =EDATE(B2,(C2+1)*12)
+E2: =D2-$F$1
+```
+
+| Name | Age | Next Birthday | Days Left |
+| --- | --- | --- | --- |
+| Aditi | 36 | 28-Feb-2027 | 77 |
+| Karan | 25 | 14-Dec-2026 | 1 |
+| Meera | 37 | 31-Dec-2026 | 18 |
+
+Edge case: birthday aaj hi ho to yeh formula agle saal ki date dega. 29-Feb wale DOB par non-leap year mein 28-Feb aayega.
+
+### Solution 2
+
+`A2` = 01-Jan-2027, `B2` = 31-Jan-2027, `H2` = 26-Jan-2027
+
+```excel
+Sat-Sun off:  =NETWORKDAYS(A2,B2,H2)          → 20
+Sunday off:   =NETWORKDAYS.INTL(A2,B2,11,H2)  → 25
+```
+
+### Solution 3
+
+`F1` = 13-Dec-2026, `H2` = 25-Dec-2026
+
+```excel
+C2: =WORKDAY.INTL(A2,B2,11,$H$2)
+D2: =TEXT(C2,"dddd")
+E2: =IF($F$1>C2, "Breached", "Open")
+```
+
+| Received | SLA | Due Date | Day | Status |
+| --- | --- | --- | --- | --- |
+| 14-Dec-2026 | 5 | 19-Dec-2026 | Saturday | Open |
+| 23-Dec-2026 | 3 | 28-Dec-2026 | Monday | Open |
+| 30-Dec-2026 | 10 | 11-Jan-2027 | Monday | Open |
